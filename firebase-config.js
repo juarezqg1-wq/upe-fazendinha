@@ -21,13 +21,13 @@
 // ============================================================================
 
 export const FIREBASE_CONFIG = {
-  apiKey: "COLE_AQUI_SUA_API_KEY",
-  authDomain: "COLE_AQUI_SEU_PROJETO.firebaseapp.com",
-  databaseURL: "COLE_AQUI_SUA_DATABASE_URL",
-  projectId: "COLE_AQUI_SEU_PROJECT_ID",
-  storageBucket: "COLE_AQUI_SEU_PROJETO.appspot.com",
-  messagingSenderId: "COLE_AQUI_SEU_SENDER_ID",
-  appId: "COLE_AQUI_SEU_APP_ID",
+  apiKey: "AIzaSyCWPHu9rFieRxqs9o6cgHns3xNkeKqMUdg",
+  authDomain: "upe-fazendinha.firebaseapp.com",
+  databaseURL: "https://upe-fazendinha-default-rtdb.firebaseio.com",
+  projectId: "upe-fazendinha",
+  storageBucket: "upe-fazendinha.firebasestorage.app",
+  messagingSenderId: "704558000145",
+  appId: "1:704558000145:web:33b9a5873396c15cb9e9b0",
 };
 
 // Verdadeiro somente quando todos os campos foram substituídos por valores

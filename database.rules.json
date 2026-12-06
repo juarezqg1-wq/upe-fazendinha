@@ -1,0 +1,47 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "acks": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "audit": {
+      "$entryId": {
+        ".validate": "newData.hasChildren(['at', 'action'])"
+      },
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "discharge": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "meta": {
+      ".read": "auth != null",
+      "admin": {
+        ".read": "auth != null",
+        ".validate": "newData.hasChildren(['passwordHash']) && newData.child('passwordHash').isString()",
+        ".write": "auth != null"
+      },
+      "seed": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "notes": {
+      "$noteId": {
+        ".validate": "newData.hasChildren(['board', 'slot', 'text', 'version']) && newData.child('version').isNumber() && newData.child('version').val() >= 1 && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 2000"
+      },
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "restrictions": {
+      "$slot": {
+        ".validate": "newData.hasChildren(['reason', 'active']) && newData.child('reason').isString()"
+      },
+      ".read": "auth != null",
+      ".write": "auth != null"
+    }
+  }
+}

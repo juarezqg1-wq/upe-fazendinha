@@ -1,0 +1,10 @@
+# Arquivos locais de teste — nunca vão para o GitHub.
+test-results/
+*.log
+.DS_Store
+
+# ATENÇÃO: firebase-config.js PRECISA ir para o GitHub Pages, senão o
+# painel não conecta. Ele contém só identificadores públicos do app web
+# (apiKey etc.), não senhas. Nunca coloque senha nele. Se preferir não
+# versionar a config, use variáveis de ambiente no deploy — ver README.
+# (Não está listado aqui de propósito.)

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FF3700">
+<title>Gestão Integrada — UPE Fazendinha | ArcelorMittal (Multiusuário)</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="badge">AM</div>
+    <div><b>UPE FAZENDINHA</b><span>ArcelorMittal • Gestão Integrada • Multiusuário • Firebase</span></div>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Painéis">
+    <button class="tab active" data-board="main">Quadro Principal <span id="cMain">0</span></button>
+    <button class="tab" data-board="daily">Plano do Dia <span id="cDaily">0</span></button>
+    <button class="tab" data-board="production">Produção <span id="cProd">0</span></button>
+    <button class="tab" data-board="communications">Comunicações <span id="cComm">0</span></button>
+  </nav>
+  <div class="actions">
+    <div class="userbox">
+      <input id="userName" placeholder="Seu nome" maxlength="60" aria-label="Seu nome">
+      <select id="userShift" aria-label="Turma"></select>
+    </div>
+    <button class="btn btn-dark" id="btnTv" title="Modo TV / tela cheia">📺 Modo TV</button>
+    <button class="btn btn-outline" id="btnAudit">Auditoria</button>
+    <button class="btn btn-outline" id="btnAdmin">Senha</button>
+    <button class="btn btn-green" id="btnExport">⬇ Excel (CSV)</button>
+    <button class="btn btn-primary" id="btnRefresh">↻ Atualizar</button>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="row">
+    <div class="search"><input id="search" placeholder="Buscar post-it, forno, responsável..." aria-label="Buscar"></div>
+    <div class="clock">📅 <span id="liveDate">--/--/----</span> 🕒 <span id="liveTime">--:--:--</span> · <span id="updatedAt">—</span></div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+  <div class="row">
+    <div class="pills" id="filters">
+      <button class="pill active" data-f="all">Todos (<span id="nAll">0</span>)</button>
+      <button class="pill" data-f="overdue">⚠️ Vencidos (<span id="nOver">0</span>)</button>
+      <button class="pill" data-f="restricted">🚫 Acesso Proibido (<span id="nRestr">0</span>)</button>
+      <button class="pill" data-f="discharge">🟢 Descarga hoje (<span id="nDisch">0</span>)</button>
+    </div>
+    <div class="row" id="dailyFilters" style="display:none;gap:6px">
+      <input type="date" id="dailyDate" aria-label="Data do Plano do Dia">
+      <select id="dailyShift" aria-label="Turma do Plano do Dia"></select>
+      <button class="btn btn-outline" id="btnCarry">↪ Trazer pendências</button>
+    </div>
+    <span class="hint" id="hint">Os dados ficam no Firebase, não neste arquivo. O que você muda aparece para todo mundo, na hora.</span>
+  </div>
+</div>
+
+<div class="banner" id="overdueBanner"></div>
+
+<!-- Tela de configuração: aparece quando firebase-config.js ainda está com os valores de exemplo. -->
+<main id="setupMain" style="display:none">
+  <div class="wrap"><div class="board"><div class="board-head">
+    <h1>Configurar o Firebase</h1>
+    <p>Este painel ainda não está conectado a nenhum projeto Firebase.</p>
+  </div><div class="list">
+    <div class="card">
+      <h3>1. Crie o projeto Firebase (gratuito, plano Spark)</h3>
+      <p>Em console.firebase.google.com, crie um projeto, ative o Realtime Database (modo bloqueado) e o Authentication &gt; Anonymous.</p>
+    </div>
+    <div class="card">
+      <h3>2. Copie a configuração web</h3>
+      <p>Em Configurações do projeto &gt; Seus apps &gt; Web, copie os 7 campos e cole no arquivo <b>firebase-config.js</b>, no lugar de cada “COLE_AQUI_...”.</p>
+    </div>
+    <div class="card">
+      <h3>3. Publique as regras do banco</h3>
+      <p>No Realtime Database &gt; Regras, cole o conteúdo do arquivo <b>database.rules.json</b> desta pasta e clique em Publicar.</p>
+    </div>
+    <div class="card">
+      <h3>4. Publique no GitHub Pages</h3>
+      <p>Suba esta pasta para o repositório e ative Settings &gt; Pages &gt; Deploy from a branch (main, pasta raiz). O passo a passo completo está no README.md.</p>
+    </div>
+    <div class="card">
+      <h3>Depois de configurar</h3>
+      <p>Recarregue esta página. Na primeira abertura, você vai definir a senha da equipe — ela fica guardada no banco só como hash, nunca no código.</p>
+    </div>
+  </div></div></div>
+</main>
+
+<main id="boardMain"><div class="wrap" id="boardWrap"></div></main>
+<footer id="foot">Protótipo multiusuário • GitHub Pages + Firebase Realtime Database (Spark) • <span id="activeUsers"></span></footer>
+
+<!-- Modal de acesso da equipe (trava de senha) -->
+<div class="modal-bg" id="gateModal"><div class="modal" style="max-width:420px">
+  <div class="modal-head"><h3 id="gateTitle">Acesso da equipe</h3></div>
+  <div class="modal-body">
+    <p style="font-size:13px;color:#475569" id="gateInfo">Digite a senha da equipe para abrir o painel.</p>
+    <div class="field"><label>Senha da equipe</label><input type="password" id="gatePw" autocomplete="off" placeholder="Ao menos 4 caracteres"></div>
+    <div id="gateMsg" style="font-size:12.5px;font-weight:700;color:#dc2626"></div>
+  </div><div class="modal-foot">
+    <span></span>
+    <button class="btn btn-primary" id="btnGateGo">Entrar</button>
+  </div>
+</div></div>
+
+<!-- Modal post-it -->
+<div class="modal-bg" id="noteModal"><div class="modal">
+  <div class="modal-head"><h3 id="noteTitle">Novo post-it</h3><button class="btn btn-outline" data-close>✕</button></div>
+  <form id="noteForm"><div class="modal-body">
+    <input type="hidden" id="fId"><input type="hidden" id="fVersion"><input type="hidden" id="fBoard">
+    <div class="grid2">
+      <div class="field"><label>Local</label><select id="fSlot"></select></div>
+      <div class="field"><label>Data</label><input type="date" id="fDate" required></div>
+      <div class="field"><label>Turma</label><select id="fShift"></select></div>
+      <div class="field"><label>Prazo (dias)</label><input type="number" id="fDeadline" min="1" max="365" value="7"></div>
+    </div>
+    <div class="field"><label>Responsável / área</label><input id="fResp" maxlength="120" placeholder="Ex.: Manutenção; Operação"></div>
+    <div class="field"><label>Texto do post-it *</label><textarea id="fText" required maxlength="2000" placeholder="Digite a informação que deve aparecer no post-it..."></textarea></div>
+    <div class="field"><label>Atualização / retorno</label><textarea id="fFollow" maxlength="1200" placeholder="Atualizações, encaminhamentos ou retorno recebido..."></textarea></div>
+    <div class="field"><label>Data prevista (Plano do Dia)</label><input type="date" id="fPlanned"></div>
+    <label style="font-weight:700;font-size:13px"><input type="checkbox" id="fDone"> Concluído</label>
+    <div id="conflictBox" style="display:none;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px;font-size:12.5px;color:#991b1b"></div>
+  </div><div class="modal-foot">
+    <button type="button" class="btn btn-danger" id="btnDelete" style="display:none">🔒 Excluir</button>
+    <span></span>
+    <span style="display:flex;gap:8px"><button type="button" class="btn btn-outline" data-close>Cancelar</button>
+    <button class="btn btn-primary" type="submit">Salvar</button></span>
+  </div></form>
+</div></div>
+
+<!-- Modal senha / admin -->
+<div class="modal-bg" id="adminModal"><div class="modal" style="max-width:420px">
+  <div class="modal-head"><h3>Senha de autorização</h3><button class="btn btn-outline" data-close>✕</button></div>
+  <div class="modal-body">
+    <p style="font-size:13px;color:#475569" id="adminInfo">A senha serve para excluir post-it, liberar forno e trocar a senha. Ela fica guardada no Firebase só como hash — nunca no código nem no arquivo.</p>
+    <div class="field"><label>Senha atual</label><input type="password" id="adminPw" autocomplete="off" placeholder="Senha atual da equipe"></div>
+    <div class="field"><label>Nova senha</label><input type="password" id="adminNewPw" autocomplete="off" placeholder="Ao menos 4 caracteres"></div>
+    <div id="adminMsg" style="font-size:12.5px;font-weight:700;color:#dc2626"></div>
+  </div><div class="modal-foot">
+    <button class="btn btn-outline" data-close>Fechar</button>
+    <button class="btn btn-primary" id="btnAdminChange">Trocar senha</button>
+  </div>
+</div></div>
+
+<!-- Modal auditoria -->
+<div class="modal-bg" id="auditModal"><div class="modal" style="max-width:720px">
+  <div class="modal-head"><h3>Trilha de auditoria</h3><button class="btn btn-outline" data-close>✕</button></div>
+  <div class="modal-body" id="auditList" style="font-size:12.5px"></div>
+  <div class="modal-foot"><span></span><button class="btn btn-outline" data-close>Fechar</button></div>
+</div></div>
+
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="./app.js"></script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}</script>
+</body>
+</html>

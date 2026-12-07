@@ -13,6 +13,94 @@ export const FURNACES = [
 ];
 export const DEADLINE_DEFAULT = 7;
 
+// Áreas padrão da tabela de responsáveis (mesmas do original V5.8.10).
+export const DEFAULT_AREAS = [
+  "Civil", "Elétrica", "Mecânica", "Operação", "Segurança", "Alvenaria",
+  "Caldeiraria", "Manutenção", "Engenharia", "Inspeção", "Coordenação",
+];
+
+/** Configurações compartilhadas da equipe (vão para meta/settings no Firebase). */
+export function sanitizeSharedSettings(raw) {
+  const days = Number(raw && raw.deadlineDays);
+  return {
+    deadlineDays: Number.isFinite(days) && days >= 1 && days <= 365 ? Math.floor(days) : DEADLINE_DEFAULT,
+    dischargeAlert: raw && raw.dischargeAlert === false ? false : true,
+  };
+}
+
+/** Sobrescritas de tipos de forno (vão para meta/furnaceTypes): { "FR 01": "AM32 ..." }. */
+export function sanitizeFurnaceTypeOverrides(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [slot, value] of Object.entries(raw)) {
+    const v = String(value || "").trim();
+    if (/^FR \d{2}$/.test(slot) && v.length >= 1 && v.length <= 120) out[slot] = v;
+  }
+  return out;
+}
+
+/** Tipos efetivos: sobrescritas da equipe por cima do furnace-types.json estático. */
+export function mergeFurnaceTypes(base, overrides) {
+  return { ...(base || {}), ...sanitizeFurnaceTypeOverrides(overrides) };
+}
+
+/** Configurações só deste navegador (NUNCA vão para o Firebase): webhook, e-mails. */
+export function sanitizeLocalSettings(raw) {
+  const def = {
+    webhookUrl: "",
+    fallbackEmail: "",
+    autoSendOnLoad: false,
+    areas: DEFAULT_AREAS.map((area) => ({ area, email: "" })),
+  };
+  if (!raw || typeof raw !== "object") return def;
+  const areas = Array.isArray(raw.areas) && raw.areas.length
+    ? raw.areas.map((a) => ({ area: String(a.area || "").trim(), email: String(a.email || "").trim() })).filter((a) => a.area)
+    : def.areas;
+  return {
+    webhookUrl: String(raw.webhookUrl || "").trim(),
+    fallbackEmail: String(raw.fallbackEmail || "").trim(),
+    autoSendOnLoad: Boolean(raw.autoSendOnLoad),
+    areas,
+  };
+}
+
+/** Divide "a@b; c@d, e@f" em e-mails únicos e válidos. */
+export function splitEmails(raw) {
+  const pattern = /^[^\s@;,]+@[^\s@;,]+\.[^\s@;,]+$/;
+  const unique = new Map();
+  String(raw || "").split(/[;,\n]+/).map((v) => v.trim()).forEach((email) => {
+    if (pattern.test(email)) unique.set(email.toLowerCase(), email);
+  });
+  return [...unique.values()];
+}
+
+export function invalidEmailTokens(raw) {
+  const pattern = /^[^\s@;,]+@[^\s@;,]+\.[^\s@;,]+$/;
+  return String(raw || "").split(/[;,\n]+/).map((v) => v.trim()).filter((t) => t && !pattern.test(t));
+}
+
+/** Destinatários de um post-it vencido: área do responsável, ou o e-mail padrão. */
+export function resolveOverdueRecipients(note, localSettings) {
+  const cfg = sanitizeLocalSettings(localSettings);
+  const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const resp = norm(note && note.responsible);
+  let areaConfig = null;
+  if (resp) {
+    areaConfig = cfg.areas.find((a) => norm(a.area) === resp && splitEmails(a.email).length) || null;
+    if (!areaConfig) {
+      areaConfig = cfg.areas
+        .filter((a) => splitEmails(a.email).length && norm(a.area) && (resp.includes(norm(a.area)) || norm(a.area).includes(resp)))
+        .sort((a, b) => norm(b.area).length - norm(a.area).length)[0] || null;
+    }
+  }
+  const fallback = splitEmails(cfg.fallbackEmail);
+  const areaTo = areaConfig ? splitEmails(areaConfig.email) : [];
+  const to = areaTo.length ? areaTo : fallback;
+  const toKeys = new Set(to.map((e) => e.toLowerCase()));
+  const cc = areaTo.length ? fallback.filter((e) => !toKeys.has(e.toLowerCase())) : [];
+  return { to, cc };
+}
+
 export function todayISO(date = new Date()) {
   return date.toISOString().slice(0, 10);
 }

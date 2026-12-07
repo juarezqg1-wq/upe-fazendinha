@@ -22,6 +22,8 @@ import {
   todayISO, daysBetween, isOverdue, validateNote,
   applyUpdateIfVersionMatches, computeDashboard,
   flattenDischargeSeed, notesToCsv, safeUserKey,
+  sanitizeSharedSettings, sanitizeFurnaceTypeOverrides, mergeFurnaceTypes,
+  sanitizeLocalSettings, splitEmails, invalidEmailTokens, resolveOverdueRecipients,
 } from "./logic.js";
 
 const $ = (s) => document.querySelector(s);
@@ -38,7 +40,18 @@ let restrictions = [];
 let acks = [];
 let auditLog = [];
 let dischargeByDate = {};
-let furnaceTypes = {};
+let furnaceTypes = {}; // base estática de furnace-types.json (não editar os valores)
+let furnaceTypeOverrides = {}; // meta/furnaceTypes — sobrescritas da equipe
+let sharedSettings = sanitizeSharedSettings(null); // meta/settings — prazo + alerta de descarga
+// Configurações só deste navegador (localStorage, NUNCA no Firebase):
+// a URL do webhook pode conter token — ela não vai para o banco nem para os outros computadores.
+let localSettings = sanitizeLocalSettings(null);
+try { localSettings = sanitizeLocalSettings(JSON.parse(localStorage.getItem("upe_local_settings") || "null")); } catch { /* usa o padrão */ }
+let autoSendPending = true;
+function saveLocalSettings() {
+  try { localStorage.setItem("upe_local_settings", JSON.stringify(localSettings)); } catch { /* localStorage indisponível */ }
+}
+const furnaceTypeFor = (slot) => furnaceTypeOverrides[slot] || furnaceTypes[slot] || "";
 let board = "main";
 let filter = "all";
 let dash = null;
@@ -150,6 +163,21 @@ function subscribe() {
     const val = snap.val() || {};
     notes = Object.entries(val).map(([id, n]) => ({ id, ...n }));
     render();
+    // Disparo automático de vencidos ao abrir (só neste navegador, uma vez por sessão).
+    if (autoSendPending) {
+      autoSendPending = false;
+      if (localSettings.autoSendOnLoad && localSettings.webhookUrl) dispatchOverdueEmails(true);
+    }
+  });
+  // Configurações compartilhadas da equipe (meta/settings) — valem para todo mundo, ao vivo.
+  fb.onValue(fb.ref(db, "meta/settings"), (snap) => {
+    sharedSettings = sanitizeSharedSettings(snap.val());
+    render();
+  });
+  // Sobrescritas de tipos de forno (meta/furnaceTypes) — por cima do furnace-types.json.
+  fb.onValue(fb.ref(db, "meta/furnaceTypes"), (snap) => {
+    furnaceTypeOverrides = sanitizeFurnaceTypeOverrides(snap.val());
+    render();
   });
   fb.onValue(fb.ref(db, "restrictions"), (snap) => {
     const val = snap.val() || {};
@@ -219,14 +247,15 @@ function render() {
   $("#updatedAt").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR");
   const wrap = $("#boardWrap");
   if (board === "main") {
-    const disToday = new Set(dash.discharge_today);
+    // Alerta de descarga: só destaca em verde quando a equipe deixou ativado em Configurações.
+    const disToday = sharedSettings.dischargeAlert ? new Set(dash.discharge_today) : new Set();
     const restr = new Map(restrictions.map((r) => [r.slot, r]));
     wrap.innerHTML = `<div class="board"><div class="board-head"><h1>Gestão Estrutural — UPE Fazendinha</h1><p>Quadro Principal • ${fmtBR(todayISO())} • os dados são do Firebase, não deste arquivo</p></div>
       <div class="grid">${FURNACES.map((slot) => {
         const ns = list.filter((n) => n.board === "main" && n.slot === slot);
         const cls = [disToday.has(slot) ? "discharge" : "", ns.some((n) => isOverdue(n)) ? "overdue" : "", restr.has(slot) ? "restricted" : ""].join(" ");
         return `<div class="cell ${cls}" data-slot="${esc(slot)}">
-          <div class="cell-head"><div><div class="cell-type">${esc(furnaceTypes[slot] || "")}</div><div class="cell-code">${esc(slot)}</div></div>
+          <div class="cell-head"><div><div class="cell-type">${esc(furnaceTypeFor(slot))}</div><div class="cell-code">${esc(slot)}</div></div>
           <div class="cell-tools"><button class="mini" data-add="${esc(slot)}" title="Adicionar post-it">+</button>
           <button class="mini" data-restrict="${esc(slot)}" title="Acesso proibido / liberar">🚫</button></div></div>
           ${restr.has(slot) ? `<div style="font-size:10px;font-weight:800;color:#0369a1">⛔ ACESSO PROIBIDO — ${esc(restr.get(slot).reason)}</div>` : ""}
@@ -296,7 +325,7 @@ function openNote(n) {
   $("#fDate").value = n?.date || todayISO();
   $("#fPlanned").value = n?.planned_for || n?.date || todayISO();
   $("#fResp").value = n?.responsible || ""; $("#fText").value = n?.text || "";
-  $("#fFollow").value = n?.follow_up || ""; $("#fDeadline").value = n?.deadline_days || DEADLINE_DEFAULT;
+  $("#fFollow").value = n?.follow_up || ""; $("#fDeadline").value = n?.deadline_days || sharedSettings.deadlineDays || DEADLINE_DEFAULT;
   $("#fDone").checked = !!n?.completed;
   $("#fShift").value = n?.shift || user.shift || "TURMA A";
   $("#btnDelete").style.display = isNew ? "none" : "inline-flex";
@@ -311,7 +340,7 @@ async function saveNote(ev) {
   const payload = {
     board: $("#fBoard").value, slot: $("#fSlot").value, text: $("#fText").value.trim(),
     responsible: $("#fResp").value.trim(), shift: $("#fShift").value, date: $("#fDate").value,
-    planned_for: $("#fPlanned").value || $("#fDate").value, deadline_days: +$("#fDeadline").value || 7,
+    planned_for: $("#fPlanned").value || $("#fDate").value, deadline_days: +$("#fDeadline").value || sharedSettings.deadlineDays || DEADLINE_DEFAULT,
     follow_up: $("#fFollow").value.trim(), completed: $("#fDone").checked,
   };
   const err = validateNote(payload);
@@ -355,6 +384,197 @@ async function deleteNote() {
   await audit("delete", id, `${current?.board}/${current?.slot}: ${(current?.text || "").slice(0, 80)}`);
   $("#noteModal").classList.remove("open");
   toast("Post-it excluído.");
+}
+
+// --- Configurações (⚙️) ---------------------------------------------------------
+// Compartilhado (Firebase, toda a equipe): prazo padrão e alerta de descarga
+// (meta/settings) + tipos dos fornos (meta/furnaceTypes, por cima do
+// furnace-types.json). Só neste navegador (localStorage, NUNCA no Firebase):
+// URL do Power Automate, e-mail padrão, envio automático e áreas/responsáveis.
+
+function areaRow(area = "", email = "") {
+  const row = document.createElement("div");
+  row.className = "area-row";
+  row.innerHTML = `<input type="text" class="area-name-input" placeholder="Área / Responsável" value="${esc(area)}" maxlength="80">
+    <input type="text" class="area-email-input" placeholder="email@arcelormittal.com.br" value="${esc(email)}" maxlength="200">
+    <button type="button" class="btn btn-outline" data-remove-area title="Remover linha">✕</button>`;
+  return row;
+}
+
+function openSettingsModal() {
+  // Compartilhado (Firebase)
+  $("#cfgDeadlineDays").value = sharedSettings.deadlineDays;
+  $("#cfgDischargeAlert").checked = sharedSettings.dischargeAlert !== false;
+  // Tipos dos fornos FR 01–FR 38
+  const sel = $("#cfgFurnaceTypeCode");
+  if (!sel.options.length) {
+    for (let i = 1; i <= 38; i++) {
+      const code = `FR ${String(i).padStart(2, "0")}`;
+      sel.add(new Option(code, code));
+    }
+  }
+  sel.value = "FR 01";
+  $("#cfgFurnaceTypeValue").value = furnaceTypeFor("FR 01");
+  // Só neste navegador
+  $("#cfgWebhookUrl").value = localSettings.webhookUrl || "";
+  $("#cfgFallbackEmail").value = localSettings.fallbackEmail || "";
+  $("#cfgAutoSendOnLoad").checked = !!localSettings.autoSendOnLoad;
+  const container = $("#cfgAreas");
+  container.innerHTML = "";
+  (localSettings.areas || []).forEach((a) => container.appendChild(areaRow(a.area, a.email)));
+  $("#cfgMsg").textContent = "";
+  $("#settingsModal").classList.add("open");
+}
+
+function collectAreasFromDom() {
+  const areas = [];
+  for (const row of $$("#cfgAreas .area-row")) {
+    const area = (row.querySelector(".area-name-input")?.value || "").trim();
+    const email = (row.querySelector(".area-email-input")?.value || "").trim();
+    if (area) areas.push({ area, email });
+    else if (email) throw new Error("Informe o nome da área para o endereço de e-mail cadastrado.");
+  }
+  return areas;
+}
+
+function validateEmailField(raw, label) {
+  const invalid = invalidEmailTokens(raw);
+  if (invalid.length) throw new Error(`E-mail inválido em ${label}: ${invalid.slice(0, 3).join(", ")}`);
+}
+
+async function saveSettings() {
+  const msg = $("#cfgMsg");
+  try {
+    const days = parseInt($("#cfgDeadlineDays").value, 10);
+    if (!Number.isFinite(days) || days < 1 || days > 365) throw new Error("Informe um prazo válido entre 1 e 365 dias.");
+    const webhookUrl = $("#cfgWebhookUrl").value.trim();
+    if (webhookUrl) {
+      let parsed;
+      try { parsed = new URL(webhookUrl); } catch { throw new Error("Informe uma URL válida do Power Automate."); }
+      if (parsed.protocol !== "https:") throw new Error("A URL do Power Automate deve começar com https://.");
+    }
+    const fallbackEmail = $("#cfgFallbackEmail").value.trim();
+    validateEmailField(fallbackEmail, "E-mail Padrão");
+    const areas = collectAreasFromDom();
+    for (const a of areas) validateEmailField(a.email, `Área ${a.area}`);
+
+    // Só neste navegador — salva primeiro, sem depender do Firebase.
+    localSettings = sanitizeLocalSettings({ webhookUrl, fallbackEmail, autoSendOnLoad: $("#cfgAutoSendOnLoad").checked, areas });
+    saveLocalSettings();
+
+    // Compartilhado — exige a senha da equipe destravada (como excluir/liberar forno).
+    if (!gateUnlocked) {
+      msg.textContent = "As configurações deste navegador foram salvas. Para salvar o prazo e o alerta de descarga para toda a equipe, destrave com a senha da equipe primeiro.";
+      toast("Digite a senha da equipe para salvar as configurações compartilhadas.");
+      openGate();
+      return;
+    }
+    const settings = { deadlineDays: days, dischargeAlert: $("#cfgDischargeAlert").checked, updatedAt: new Date().toISOString(), updatedBy: user.name || "sem nome" };
+    await fb.set(fb.ref(db, "meta/settings"), settings);
+    await audit("settings_change", "", `prazo padrão ${days} dia(s); alerta de descarga ${settings.dischargeAlert ? "ativado" : "desativado"}; ${areas.length} área(s) neste navegador`);
+    $("#settingsModal").classList.remove("open");
+    toast(`Configurações salvas! Prazo padrão: ${days} dia(s).`);
+    render();
+  } catch (e) {
+    msg.textContent = e.message;
+  }
+}
+
+async function applyFurnaceTypeChange() {
+  const msg = $("#cfgMsg");
+  const slot = $("#cfgFurnaceTypeCode").value;
+  const value = $("#cfgFurnaceTypeValue").value.trim();
+  if (value.length < 1 || value.length > 120) { msg.textContent = "Informe um tipo de forno entre 1 e 120 caracteres."; return; }
+  if (value === furnaceTypeFor(slot)) { msg.textContent = "O tipo informado já está cadastrado para este forno."; return; }
+  if (!gateUnlocked) { toast("Para alterar o tipo do forno, digite a senha da equipe primeiro."); openGate(); return; }
+  try {
+    await fb.set(fb.ref(db, `meta/furnaceTypes/${slot}`), value);
+    await audit("furnace_type_change", "", `${slot}: tipo alterado para "${value.slice(0, 80)}"`);
+    toast(`Tipo do ${slot} alterado.`);
+    msg.textContent = "";
+  } catch (e) { msg.textContent = "Não consegui salvar o tipo do forno: " + e.message; }
+}
+
+// --- Power Automate (só neste navegador) ----------------------------------------
+// O fluxo deve aceitar os campos para, cc, assunto e corpo — igual ao original.
+async function callPowerAutomateWebhook(para, assunto, corpo, cc = "", customUrl) {
+  const url = (customUrl !== undefined ? customUrl : localSettings.webhookUrl || "").trim();
+  if (!url) throw new Error("URL do Power Automate ainda não configurada em ⚙️ Configurações.");
+  let parsed;
+  try { parsed = new URL(url); } catch { throw new Error("A URL do Power Automate é inválida."); }
+  if (parsed.protocol !== "https:") throw new Error("A URL do Power Automate deve utilizar HTTPS.");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ para, cc, assunto, corpo }),
+  });
+  if (!res.ok) throw new Error(`Power Automate retornou HTTP ${res.status}`);
+  return true;
+}
+
+async function sendTestWebhook() {
+  const msg = $("#cfgMsg");
+  const url = $("#cfgWebhookUrl").value.trim();
+  const fallbackVal = $("#cfgFallbackEmail").value.trim();
+  const domEmails = [];
+  $$("#cfgAreas .area-email-input").forEach((inp) => splitEmails(inp.value).forEach((e) => domEmails.push(e)));
+  const target = splitEmails(fallbackVal)[0] || domEmails[0] || "";
+  if (!url) { msg.textContent = "Cole primeiro a URL HTTP do Power Automate para testar."; return; }
+  if (!target) { msg.textContent = "Preencha ao menos um e-mail válido (Padrão ou Área) para receber o teste."; return; }
+  const btn = $("#btnTestWebhook");
+  if (btn) btn.disabled = true;
+  try {
+    const html = `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:600px"><strong>UPE FAZENDINHA — ArcelorMittal</strong><br><br>Olá!<br><br>A conexão entre o painel <strong>GESTÃO INTEGRADA — UPE FAZENDINHA</strong> e o <strong>Power Automate</strong> está funcionando!</div>`;
+    await callPowerAutomateWebhook(target, "✅ [TESTE] Painel UPE Fazendinha conectado ao Power Automate", html, "", url);
+    msg.textContent = `E-mail de teste enviado para ${target}!`;
+    toast("E-mail de teste enviado.");
+  } catch (e) {
+    msg.textContent = "Erro no envio de teste: " + e.message;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function dispatchOverdueEmails(silent = false) {
+  const url = (localSettings.webhookUrl || "").trim();
+  if (!url) {
+    if (!silent) toast("Configure a URL do Power Automate em ⚙️ Configurações para disparar vencidos.");
+    return;
+  }
+  const overdue = notes.filter((n) => !n.deleted && isOverdue(n));
+  if (!overdue.length) {
+    if (!silent) toast("Não há ações vencidas pendentes de notificação.");
+    return;
+  }
+  let sent = 0, failed = 0, missing = 0;
+  for (const note of overdue) {
+    const rec = resolveOverdueRecipients(note, localSettings);
+    const to = rec.to.join(";");
+    if (!to) { missing++; continue; }
+    const limit = note.deadline_days || sharedSettings.deadlineDays || DEADLINE_DEFAULT;
+    const subject = `🚨 [PRAZO VENCIDO +${limit}D] ${note.slot || "Quadro Principal"} - UPE Fazendinha`;
+    const body = `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:620px"><strong>GESTÃO INTEGRADA — UPE FAZENDINHA</strong><br>ALERTA AUTOMÁTICO DE AÇÃO VENCIDA (+${limit} DIAS)<br><br><strong>Forno / Local:</strong> ${esc(note.slot || "Geral")}<br><strong>Responsável:</strong> ${esc(note.responsible || "Não informado")}<br><strong>Data da ação:</strong> ${fmtBR(note.date)}<br><strong>Demanda:</strong> ${esc(note.text)}</div>`;
+    try {
+      await callPowerAutomateWebhook(to, subject, body, rec.cc.join(";"));
+      sent++;
+    } catch (e) {
+      failed++;
+      console.warn("Falha ao notificar post-it:", note.id, e);
+    }
+  }
+  if (sent > 0) {
+    toast(`🚀 ${sent} alerta(s) de prazo vencido enviado(s)!${failed ? ` (${failed} com erro)` : ""}`);
+    await audit("dispatch_overdue", "", `${sent} alerta(s) de vencidos enviado(s) via Power Automate${failed ? `, ${failed} com erro` : ""}`);
+  } else if (!silent) {
+    toast(failed > 0 ? `Falha ao conectar ao Power Automate em ${failed} envio(s). Verifique a URL HTTP.` : "Nenhum e-mail encontrado para os responsáveis vencidos. Cadastre em ⚙️ Configurações.");
+  }
+}
+
+async function dispatchOverdueAfterSavingSettings() {
+  // Não dispara com URL/e-mails antigos: valida e aplica primeiro o que está na tela.
+  await saveSettings();
+  if ($("#settingsModal").classList.contains("open")) return; // saveSettings falhou ou pediu a senha
+  dispatchOverdueEmails(false);
 }
 
 // --- exportação CSV (local, sem servidor) --------------------------------------
@@ -433,6 +653,14 @@ $("#btnAdminChange").addEventListener("click", async () => {
     $("#adminModal").classList.remove("open");
   } catch (e) { $("#adminMsg").textContent = "Não consegui trocar a senha: " + e.message; }
 });
+$("#btnSettings").addEventListener("click", openSettingsModal);
+$("#btnSaveSettings").addEventListener("click", saveSettings);
+$("#btnFurnaceTypeChange").addEventListener("click", applyFurnaceTypeChange);
+$("#cfgFurnaceTypeCode").addEventListener("change", (e) => { $("#cfgFurnaceTypeValue").value = furnaceTypeFor(e.target.value); });
+$("#btnAddArea").addEventListener("click", () => $("#cfgAreas").appendChild(areaRow("", "")));
+$("#cfgAreas").addEventListener("click", (e) => { const b = e.target.closest("[data-remove-area]"); if (b) b.closest(".area-row").remove(); });
+$("#btnTestWebhook").addEventListener("click", sendTestWebhook);
+$("#btnDispatchOverdue").addEventListener("click", dispatchOverdueAfterSavingSettings);
 $("#btnAudit").addEventListener("click", () => {
   $("#auditList").innerHTML = auditLog.map((a) => `<div style="padding:6px 0;border-bottom:1px solid #e2e8f0"><b>${esc(a.at)}</b> — ${esc(a.user)} — ${esc(a.action)} ${esc(a.note_id || "")} <span style="color:#475569">${esc(a.detail || "")}</span></div>`).join("") || "Nenhuma alteração registrada ainda.";
   $("#auditModal").classList.add("open");

@@ -27,6 +27,18 @@
       "seed": {
         ".read": "auth != null",
         ".write": "auth != null"
+      },
+      "settings": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "newData.hasChildren(['deadlineDays', 'dischargeAlert']) && newData.child('deadlineDays').isNumber() && newData.child('deadlineDays').val() >= 1 && newData.child('deadlineDays').val() <= 365 && newData.child('dischargeAlert').isBoolean()"
+      },
+      "furnaceTypes": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        "$slot": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120"
+        }
       }
     },
     "notes": {

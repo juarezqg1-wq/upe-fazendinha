@@ -5,6 +5,8 @@ import { createHash, pbkdf2Sync, randomBytes } from "node:crypto";
 import {
   isOverdue, validateNote, applyUpdateIfVersionMatches,
   computeDashboard, flattenDischargeSeed, notesToCsv, safeUserKey, FURNACES,
+  sanitizeSharedSettings, sanitizeFurnaceTypeOverrides, mergeFurnaceTypes,
+  sanitizeLocalSettings, splitEmails, resolveOverdueRecipients,
 } from "../logic.js";
 import seed from "../discharge-seed.json" with { type: "json" };
 import furnaceTypes from "../furnace-types.json" with { type: "json" };
@@ -61,6 +63,18 @@ check("dashboard: fornos livres = 36 (38 - FR 01 - FR 02)", dash.free_furnaces =
 const csv = notesToCsv([{ id: "1", board: "main", slot: "FR 01", text: 'Revisar "vedação", urgente', responsible: "Manutenção", author: "Juarez", shift: "TURMA A", date: "2026-12-06", planned_for: "2026-12-06", deadline_days: 7, completed: false, version: 1, updated_at: "2026-12-06T00:00:00Z" }]);
 check("CSV escapa aspas e vírgula", csv.includes('"Revisar ""vedação"", urgente"'));
 check("CSV tem cabeçalho + 1 linha", csv.split("\n").length === 2);
+
+// --- configurações (⚙️) ---
+check("settings: padrão é prazo 7 e descarga ligada", JSON.stringify(sanitizeSharedSettings(null)) === JSON.stringify({ deadlineDays: 7, dischargeAlert: true }));
+check("settings: prazo fora de 1-365 volta para 7", sanitizeSharedSettings({ deadlineDays: 999, dischargeAlert: true }).deadlineDays === 7);
+check("settings: prazo 30 aceito, descarga desligada", (() => { const s = sanitizeSharedSettings({ deadlineDays: 30, dischargeAlert: false }); return s.deadlineDays === 30 && s.dischargeAlert === false; })());
+check("tipos de forno: sobrescrita válida e inválida filtrada", (() => { const o = sanitizeFurnaceTypeOverrides({ "FR 01": "NOVO TIPO", "FR 02": "", "QM": "x", "FR 03": "a".repeat(121) }); return o["FR 01"] === "NOVO TIPO" && !("FR 02" in o) && !("QM" in o) && !("FR 03" in o); })());
+check("tipos de forno: merge por cima do padrão", mergeFurnaceTypes({ "FR 01": "PADRÃO", "FR 02": "PADRÃO" }, { "FR 01": "NOVO" })["FR 01"] === "NOVO" && mergeFurnaceTypes({ "FR 01": "PADRÃO" }, {})["FR 01"] === "PADRÃO");
+check("local: webhook nunca vai para o Firebase (não há campo no sanitize compartilhado)", !("webhookUrl" in sanitizeSharedSettings({ webhookUrl: "https://x" })));
+check("local: padrão tem 11 áreas e webhook vazio", (() => { const l = sanitizeLocalSettings(null); return l.areas.length === 11 && l.webhookUrl === "" && l.autoSendOnLoad === false; })());
+check("splitEmails divide ; e , e remove inválidos/duplicados", JSON.stringify(splitEmails("a@b.com; c@d.com, a@b.com, invalido")) === JSON.stringify(["a@b.com", "c@d.com"]));
+check("destinatários: área do responsável vence o fallback", (() => { const l = sanitizeLocalSettings({ fallbackEmail: "geral@x.com", areas: [{ area: "Manutenção", email: "manut@x.com" }] }); const r = resolveOverdueRecipients({ responsible: "Manutenção" }, l); return r.to.join(";") === "manut@x.com" && r.cc.join(";") === "geral@x.com"; })());
+check("destinatários: sem área, usa o fallback", (() => { const l = sanitizeLocalSettings({ fallbackEmail: "geral@x.com", areas: [{ area: "Manutenção", email: "manut@x.com" }] }); return resolveOverdueRecipients({ responsible: "Outro" }, l).to.join(";") === "geral@x.com"; })());
 
 // --- chave de usuário segura para o Realtime Database ---
 check("safeUserKey remove caracteres proibidos", safeUserKey("João Silva/teste#1") === "João Silva_teste_1");

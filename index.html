@@ -29,6 +29,7 @@
     <button class="btn btn-dark" id="btnTv" title="Modo TV / tela cheia">📺 Modo TV</button>
     <button class="btn btn-outline" id="btnAudit">Auditoria</button>
     <button class="btn btn-outline" id="btnAdmin">Senha</button>
+    <button class="btn btn-outline" id="btnSettings" title="Prazo, tipos de forno, descarga e Power Automate">⚙️ Configurações</button>
     <button class="btn btn-green" id="btnExport">⬇ Excel (CSV)</button>
     <button class="btn btn-primary" id="btnRefresh">↻ Atualizar</button>
   </div>
@@ -139,6 +140,61 @@
   </div><div class="modal-foot">
     <button class="btn btn-outline" data-close>Fechar</button>
     <button class="btn btn-primary" id="btnAdminChange">Trocar senha</button>
+  </div>
+</div></div>
+
+<!-- Modal configurações -->
+<div class="modal-bg" id="settingsModal"><div class="modal" style="max-width:720px">
+  <div class="modal-head"><h3>⚙️ Configurações do Painel (Prazo, E-mails e Alertas)</h3><button class="btn btn-outline" data-close>✕</button></div>
+  <div class="modal-body">
+    <div class="settings-section">
+      <h4>Prazo e alerta de descarga — valem para toda a equipe</h4>
+      <p class="section-note">Estas duas configurações ficam no Firebase e valem para todo mundo. Alterá-las exige a senha da equipe destravada e fica registrado na auditoria.</p>
+      <div class="grid2">
+        <div class="field"><label for="cfgDeadlineDays">⏱️ Dias para vencimento dos post-its</label>
+          <input type="number" id="cfgDeadlineDays" min="1" max="365" value="7">
+          <span class="section-note">Válido para novos post-its; os já criados mantêm o prazo individual fixado.</span></div>
+        <div class="field"><label class="check-row" style="padding-top:24px"><input type="checkbox" id="cfgDischargeAlert" checked> <span>Destacar em verde os fornos com descarga hoje</span></label>
+          <span class="section-note">Quando desativado, o destaque verde some do Quadro Principal. A programação continua salva.</span></div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h4>🏭 Tipos dos 38 fornos</h4>
+      <p class="section-note">O tipo aparece abaixo da identificação de cada forno no Quadro Principal. Qualquer alteração exige a senha da equipe e fica registrada na auditoria. Os tipos alterados aqui valem para toda a equipe, por cima da lista padrão.</p>
+      <div class="grid2">
+        <div class="field"><label for="cfgFurnaceTypeCode">Forno</label><select id="cfgFurnaceTypeCode"></select></div>
+        <div class="field"><label for="cfgFurnaceTypeValue">Tipo cadastrado</label><input type="text" id="cfgFurnaceTypeValue" maxlength="120" placeholder="Ex.: AM32 - CÂMARA RETA IG"></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px">
+        <button type="button" class="btn btn-primary" id="btnFurnaceTypeChange">🔒 Alterar tipo com senha</button>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h4>🔗 Power Automate e e-mails — só neste navegador</h4>
+      <p class="section-note">⚠️ A URL do Power Automate fica <b>somente neste navegador</b> e não vai para o Firebase nem para os outros computadores. O fluxo deve aceitar os campos <b>para</b>, <b>cc</b>, <b>assunto</b> e <b>corpo</b>.</p>
+      <div class="field"><label for="cfgWebhookUrl">URL HTTP do Power Automate (gatilho “Quando uma solicitação HTTP é recebida”)</label>
+        <input type="url" id="cfgWebhookUrl" placeholder="https://prod-xx.brazilsouth.logic.azure.com:443/workflows/..."></div>
+      <div class="grid2">
+        <div class="field"><label for="cfgFallbackEmail">📧 E-mail Padrão (Fallback / Cópia Geral)</label>
+          <input type="text" id="cfgFallbackEmail" placeholder="lider.fazendinha@arcelormittal.com.br"></div>
+        <div class="field"><label class="check-row" style="padding-top:24px"><input type="checkbox" id="cfgAutoSendOnLoad"> <span>Disparar alertas vencidos automaticamente ao abrir o painel</span></label></div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 8px">
+        <label style="font-size:12.5px;font-weight:800;color:#1e293b">👥 Tabela de Áreas / Responsáveis e E-mails</label>
+        <button type="button" class="btn btn-outline" id="btnAddArea" style="padding:4px 9px;font-size:12px">+ Adicionar Área</button>
+      </div>
+      <div id="cfgAreas"></div>
+    </div>
+    <div id="cfgMsg" style="font-size:12.5px;font-weight:700;color:#dc2626"></div>
+  </div><div class="modal-foot">
+    <span style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn btn-outline" id="btnTestWebhook">🧪 Enviar Teste</button>
+      <button type="button" class="btn btn-danger" id="btnDispatchOverdue">🚨 Disparar Vencidos Agora</button>
+    </span>
+    <span style="display:flex;gap:8px">
+      <button type="button" class="btn btn-outline" data-close>Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btnSaveSettings">💾 Salvar Configurações</button>
+    </span>
   </div>
 </div></div>
 

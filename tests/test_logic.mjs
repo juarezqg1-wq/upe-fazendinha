@@ -7,6 +7,8 @@ import {
   sanitizeSharedSettings, sanitizeFurnaceTypeOverrides, mergeFurnaceTypes, furnaceTypeFor,
   sanitizeLocalSettings, splitEmails, invalidEmailTokens, resolveOverdueRecipients,
   flattenDischargeSeed, FURNACES,
+  normalizeCustomLocation, isFixedSlot, isCustomLocationNote, resolveNoteFurnace,
+  CUSTOM_LOCATION_VALUE,
 } from "../logic.js";
 
 let n = 0;
@@ -24,7 +26,23 @@ t("isOverdue: no dia do prazo ainda não venceu", () => assert.equal(isOverdue({
 t("isOverdue: concluído nunca vence", () => assert.equal(isOverdue({ date: "2026-12-01", completed: true }, "2026-12-08"), false));
 t("validateOriginalNote: válido", () => assert.equal(validateOriginalNote({ text: "Verificar correia", furnace: "FR 01", version: 1 }), null));
 t("validateOriginalNote: texto vazio rejeitado", () => assert.equal(typeof validateOriginalNote({ text: " ", version: 1 }), "string"));
-t("validateOriginalNote: forno inválido rejeitado", () => assert.equal(typeof validateOriginalNote({ text: "x", furnace: "FR 99", version: 1 }), "string"));
+t("validateOriginalNote: local digitado fora dos fornos fixos é válido", () => assert.equal(validateOriginalNote({ text: "x", furnace: "PÁTIO", version: 1 }), null));
+t("validateOriginalNote: local com mais de 60 caracteres rejeitado", () => assert.equal(typeof validateOriginalNote({ text: "x", furnace: "A".repeat(61), version: 1 }), "string"));
+t("normalizeCustomLocation: aparar, maiúsculas e limitar a 60", () => {
+  assert.equal(normalizeCustomLocation("  pátio  da  descarga "), "PÁTIO DA DESCARGA");
+  assert.equal(normalizeCustomLocation("x".repeat(70)).length, 60);
+  assert.equal(normalizeCustomLocation(""), "");
+});
+t("isFixedSlot / isCustomLocationNote: FR 01 fixo, PÁTIO digitado", () => {
+  assert.equal(isFixedSlot("FR 01"), true);
+  assert.equal(isFixedSlot("PÁTIO"), false);
+  assert.equal(isCustomLocationNote({ furnace: "PÁTIO" }), true);
+  assert.equal(isCustomLocationNote({ furnace: "FR 01" }), false);
+  assert.equal(isCustomLocationNote({ furnace: "" }), false);
+});
+t("resolveNoteFurnace: forno fixo passa direto", () => assert.deepEqual(resolveNoteFurnace("FR 01", ""), { furnace: "FR 01", error: null }));
+t("resolveNoteFurnace: Outro sem texto dá erro", () => assert.equal(typeof resolveNoteFurnace(CUSTOM_LOCATION_VALUE, "  ").error, "string"));
+t("resolveNoteFurnace: Outro com texto normaliza em maiúsculas", () => assert.deepEqual(resolveNoteFurnace(CUSTOM_LOCATION_VALUE, "galpão 3"), { furnace: "GALPÃO 3", error: null }));
 t("validateOriginalNote: prazo fora do intervalo rejeitado", () => assert.equal(typeof validateOriginalNote({ text: "x", deadlineDays: 0, version: 1 }), "string"));
 t("validateOriginalNote: sem version rejeitado", () => assert.equal(typeof validateOriginalNote({ text: "x" }), "string"));
 t("sanitizeSharedSettings: padrão quando vazio", () => { const s = sanitizeSharedSettings(null); assert.equal(s.deadlineDays, 7); assert.equal(s.dischargeAlert, true); assert.equal(s.areas.length, 11); });

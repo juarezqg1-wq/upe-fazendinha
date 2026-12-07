@@ -225,6 +225,7 @@
                 </div>
 
                 <div id="boardGrid" class="board-grid"></div>
+                <div id="customLocationsSection"></div>
             </div>
         </div>
 
@@ -446,6 +447,10 @@
                         </select>
                     </div>
                     <div class="form-group">
+                        <label for="extraNoteLocationField">Local (opcional)</label>
+                        <input type="text" id="extraNoteLocationField" class="form-control" maxlength="60" placeholder="Ex.: Pátio, Galpão 3, área de descarga" />
+                    </div>
+                    <div class="form-group">
                         <label for="extraNoteTextField">Descrição / Comunicação</label>
                         <textarea id="extraNoteTextField" class="form-control" required maxlength="2000" placeholder="Digite a informação que deverá aparecer no post-it..."></textarea>
                     </div>
@@ -542,7 +547,7 @@
                     <div class="form-grid-2">
                         <div class="form-group">
                             <label for="noteFurnaceField">Forno / Local</label>
-                            <select id="noteFurnaceField" class="form-control"></select>
+                            <select id="noteFurnaceField" class="form-control" onchange="toggleCustomLocationField()"></select>
                         </div>
                         <div class="form-group">
                             <label for="noteDateField">Data da Anotação</label>
@@ -551,6 +556,11 @@
                                 <button type="button" id="noteDateUnlockBtn" class="btn btn-outline" style="display:none;white-space:nowrap;" onclick="requestDateChangeAuthorization('noteDateField','Data da anotação')">🔒 Alterar com senha</button>
                             </div>
                         </div>
+                    </div>
+
+                    <div class="form-group" id="noteCustomLocationWrap" style="display:none;">
+                        <label for="noteCustomLocationField">Local (digite aqui)</label>
+                        <input type="text" id="noteCustomLocationField" class="form-control" maxlength="60" placeholder="Ex.: Pátio, Galpão 3, área de descarga" />
                     </div>
 
                     <div class="form-group">

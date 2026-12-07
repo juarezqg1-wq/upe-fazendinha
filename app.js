@@ -278,6 +278,47 @@
             }
         })();
 
+        // Local digitado fora dos 48 fixos do quadro (ex.: Pátio, Galpão 3).
+        const CUSTOM_LOCATION_VALUE = '__OTHER__';
+        const CUSTOM_LOCATION_MAX = 60;
+        function normalizeCustomLocation(value) {
+            const v = String(value || '').trim().toUpperCase().replace(/\s+/g, ' ');
+            return v.length > CUSTOM_LOCATION_MAX ? v.slice(0, CUSTOM_LOCATION_MAX) : v;
+        }
+        function isCustomLocationNote(note) {
+            const f = String(note?.furnace || '').trim();
+            return Boolean(f) && !ALL_SLOTS.some(s => s.code === f);
+        }
+        function toggleCustomLocationField() {
+            const sel = document.getElementById('noteFurnaceField');
+            const wrap = document.getElementById('noteCustomLocationWrap');
+            if (!sel || !wrap) return;
+            wrap.style.display = sel.value === CUSTOM_LOCATION_VALUE ? 'block' : 'none';
+        }
+        function setNoteFurnaceField(furnace) {
+            const sel = document.getElementById('noteFurnaceField');
+            const custom = document.getElementById('noteCustomLocationField');
+            const f = String(furnace || '').trim();
+            if (f && !ALL_SLOTS.some(s => s.code === f)) {
+                sel.value = CUSTOM_LOCATION_VALUE;
+                if (custom) custom.value = f;
+            } else {
+                sel.value = f;
+                if (custom) custom.value = '';
+            }
+            toggleCustomLocationField();
+        }
+        function openCustomLocationNoteModal(presetLocation = '') {
+            openNoteModal('FR 01');
+            const sel = document.getElementById('noteFurnaceField');
+            if (sel) sel.value = CUSTOM_LOCATION_VALUE;
+            const custom = document.getElementById('noteCustomLocationField');
+            if (custom) custom.value = normalizeCustomLocation(presetLocation);
+            toggleCustomLocationField();
+            document.getElementById('noteModalTitle').textContent = 'Novo Post-it — Outro local';
+            setTimeout(() => document.getElementById(presetLocation ? 'noteTextField' : 'noteCustomLocationField').focus(), 60);
+        }
+
         /* ----------------------------------------------------------------------
            2. ESTADO GLOBAL
            ---------------------------------------------------------------------- */
@@ -906,6 +947,7 @@
                 updatedBy: String(raw.updatedBy || raw.createdBy || '').trim().slice(0, 100),
                 version: Number.isInteger(raw.version) && raw.version >= 1 ? raw.version : 1,
                 followUp: String(raw.followUp || '').trim().slice(0, 1200),
+                location: String(raw.location || '').trim().slice(0, 60),
                 acknowledgements: Array.isArray(raw.acknowledgements) ? raw.acknowledgements.slice(-100).map(a => ({
                     operator: String(a.operator || '').trim().slice(0, 100),
                     at: String(a.at || ''),
@@ -1462,6 +1504,38 @@
             }
 
             grid.innerHTML = html;
+            renderCustomLocationsSection(filtered);
+        }
+
+        // Post-its com local digitado (fora dos 48 fixos) não cabem em nenhuma
+        // célula do grid: aparecem agrupados por local, abaixo do quadro,
+        // com os mesmos filtros/busca aplicados aos post-its do grid.
+        function renderCustomLocationsSection(filteredNotes) {
+            const section = document.getElementById('customLocationsSection');
+            if (!section) return;
+            const customNotes = (filteredNotes || []).filter(n => isCustomLocationNote(n));
+            if (!customNotes.length) { section.innerHTML = ''; return; }
+            const groups = {};
+            const order = [];
+            customNotes.forEach(n => {
+                if (!groups[n.furnace]) { groups[n.furnace] = []; order.push(n.furnace); }
+                groups[n.furnace].push(n);
+            });
+            const groupsHtml = order.map(loc => `
+                <div class="custom-location-group">
+                    <div class="custom-location-head">
+                        <span class="custom-location-name">📍 ${escapeHTML(loc)}</span>
+                        <span class="custom-location-count">${groups[loc].length}</span>
+                        <button type="button" class="cell-add-btn" onclick="openCustomLocationNoteModal(${escapeJSAttribute(loc)})" title="Adicionar post-it em ${escapeHTML(loc)}">+</button>
+                    </div>
+                    <div class="custom-location-notes">${groups[loc].map(n => renderPostitHTML(n, false)).join('')}</div>
+                </div>`).join('');
+            section.innerHTML = `
+                <div class="custom-locations-header">
+                    <span class="custom-locations-title">📍 Outros locais</span>
+                    <button type="button" class="btn btn-outline" onclick="openCustomLocationNoteModal()" title="Criar post-it em um local fora dos fornos fixos">+ Novo post-it em outro local</button>
+                </div>
+                ${groupsHtml}`;
         }
 
         function renderDailyGrid(activeDaily, query) {
@@ -1524,7 +1598,7 @@
            ---------------------------------------------------------------------- */
         function extraItemMatches(item, query, board) {
             if (!query) return true;
-            const fields = [item.text, item.responsible, item.date, getTurmaDisplayLabel(item.shift)];
+            const fields = [item.text, item.responsible, item.date, item.location, getTurmaDisplayLabel(item.shift)];
             if (board === 'production') fields.push(item.day, item.sector);
             return fields.join(' ').toLowerCase().includes(query);
         }
@@ -1539,9 +1613,10 @@
                 ? `<span>⚠ Prazo da ação vencido: ${linkedDeadline.daysElapsed}d / ${linkedDeadline.limit}d</span>`
                 : (board === 'communications' && normalizeIndividualDeadlineDays(item.deadlineDays)
                     ? `<span>Prazo da ação: ${linkedDeadline.limit} dias</span>` : '');
+            const locationMeta = item.location ? ` • 📍 ${item.location}` : '';
             const metaLeft = board === 'production'
-                ? `${item.day} • ${item.sector} • ${turmaLabel}${originMeta}${overdueMeta}`
-                : `${item.responsible || 'Comunicação'} • ${turmaLabel}`;
+                ? `${item.day} • ${item.sector} • ${turmaLabel}${originMeta}${overdueMeta}${locationMeta}`
+                : `${item.responsible || 'Comunicação'} • ${turmaLabel}${locationMeta}`;
             const dateLabel = board === 'production' ? (item.plannedDate || item.date) : item.date;
             const metaRight = formatDateBR(dateLabel);
             const ackList = Array.isArray(item.acknowledgements) ? item.acknowledgements : [];
@@ -1658,6 +1733,7 @@
             document.getElementById('extraCommunicationReadersField').value = (existing?.requiredReaders || []).join('; ');
             refreshResponsibleDatalist();
             setResponsibleSelectValue('extraNoteResponsibleField', existing?.responsible || '');
+            document.getElementById('extraNoteLocationField').value = existing?.location || '';
             document.getElementById('btnDeleteExtraNote').style.display = existing ? 'inline-flex' : 'none';
             const completeBtn = document.getElementById('btnCompleteProduction');
             if (completeBtn) completeBtn.style.display = (isProduction && existing && !existing.completed && !existing.archived) ? 'inline-flex' : 'none';
@@ -1766,6 +1842,7 @@
             if (existingItemForDates && !validateProtectedDateChange('extraNoteDateField', existingItemForDates.date, rawDate, 'Data da anotação')) return;
             const date = existingItemForDates && !authorizedDateFields.has('extraNoteDateField') ? existingItemForDates.date : rawDate;
             const responsible = document.getElementById('extraNoteResponsibleField').value.trim();
+            const location = normalizeCustomLocation(document.getElementById('extraNoteLocationField').value);
             const text = document.getElementById('extraNoteTextField').value.trim();
             const followUp = document.getElementById('extraNoteFollowUpField').value.trim();
             const operator = governanceSettings.currentOperator || '';
@@ -1800,7 +1877,7 @@
                 if (index < 0) { showToast('⚠️ O post-it foi removido ou não está mais disponível.'); return; }
                 const previous = list[index];
                 savedItem = normalizeExtraItem({
-                    ...previous, date, responsible, text, followUp, shift, deadlineDays: individualDeadlineDays,
+                    ...previous, date, responsible, text, followUp, location, shift, deadlineDays: individualDeadlineDays,
                     openedDate: previous.sourceNoteId ? date : previous.openedDate,
                     ...(isProduction ? { day, sector, plannedDate } : { expiresOn, requiredReaders }),
                     updatedAt: timestamp, updatedAtISO: nowISO, updatedBy: operator
@@ -1808,7 +1885,7 @@
                 list[index] = savedItem;
             } else {
                 savedItem = normalizeExtraItem({
-                    id: generateId(), date, responsible, text, followUp, shift, deadlineDays: individualDeadlineDays, createdAt: timestamp, updatedAt: timestamp,
+                    id: generateId(), date, responsible, text, followUp, location, shift, deadlineDays: individualDeadlineDays, createdAt: timestamp, updatedAt: timestamp,
                     createdAtISO: nowISO, updatedAtISO: nowISO, createdBy: operator, updatedBy: operator,
                     ...(isProduction ? { day, sector, plannedDate, openedDate: date } : { expiresOn, requiredReaders })
                 }, board);
@@ -2392,6 +2469,7 @@
                 noteOpts += `<option value="${s.code}">${display}</option>`;
                 histOpts += `<option value="${s.code}">${display}</option>`;
             });
+            noteOpts += `<option value="${CUSTOM_LOCATION_VALUE}">Outro — digitar local</option>`;
 
             if (noteSel) noteSel.innerHTML = noteOpts;
             if (histSel) histSel.innerHTML = histOpts;
@@ -2514,7 +2592,7 @@
             noteModalSource = 'main';
             document.getElementById('noteModalTitle').textContent = `Novo Post-it — ${furnaceCode || 'Quadro Principal'}`;
             document.getElementById('noteIdField').value = '';
-            document.getElementById('noteFurnaceField').value = furnaceCode || 'FR 01';
+            setNoteFurnaceField(furnaceCode || 'FR 01');
             document.getElementById('noteDateField').value = getTodayISO();
             configureProtectedDeadlineField('noteDeadlineDaysField', 'noteDeadlineUnlockBtn', '', false);
             refreshResponsibleDatalist();
@@ -2549,7 +2627,7 @@
             noteModalSource = 'daily';
             document.getElementById('noteModalTitle').textContent = `Novo Post-it — Plano do Dia (${sector})`;
             document.getElementById('noteIdField').value = '';
-            document.getElementById('noteFurnaceField').value = '';
+            setNoteFurnaceField('');
             document.getElementById('noteDateField').value = getTodayISO();
             configureProtectedDeadlineField('noteDeadlineDaysField', 'noteDeadlineUnlockBtn', '', false);
             refreshResponsibleDatalist();
@@ -2593,7 +2671,7 @@
 
             __editingNoteVersion = note.version || 1;
             document.getElementById('noteIdField').value = note.id;
-            document.getElementById('noteFurnaceField').value = note.furnace || '';
+            setNoteFurnaceField(note.furnace || '');
             resetDateProtectionState();
             document.getElementById('noteDateField').value = note.date || getTodayISO();
             configureProtectedDateField('noteDateField', 'noteDateUnlockBtn', note.date || '');
@@ -2679,7 +2757,12 @@
         function saveNoteForm(event) {
             event.preventDefault();
             const id = document.getElementById('noteIdField').value;
-            const furnace = document.getElementById('noteFurnaceField').value;
+            const furnaceSelected = document.getElementById('noteFurnaceField').value;
+            let furnace = furnaceSelected;
+            if (furnaceSelected === CUSTOM_LOCATION_VALUE) {
+                furnace = normalizeCustomLocation(document.getElementById('noteCustomLocationField').value);
+                if (!furnace) { showToast('Digite o local do post-it (ex.: Pátio, Galpão 3).'); return; }
+            }
             const rawDate = document.getElementById('noteDateField').value || getTodayISO();
             const existingNote = id ? notes.find(n => n.id === id) : null;
             if (existingNote && __editingNoteVersion != null && (existingNote.version || 1) !== __editingNoteVersion) {
@@ -4600,13 +4683,13 @@
                 const productionRows = productionItems.map(item => ({
                     'Dia da Semana': item.day, 'Disciplina': item.sector, 'Data': formatDateBR(item.openedDate || item.date), 'Prazo (dias)': item.deadlineDays || getDeadlineDays(),
                     'Data Planejada': formatDateBR(item.plannedDate || item.date), 'Turma': item.shift ? getTurmaDisplayLabel(item.shift) : '',
-                    'Forno de Origem': item.sourceFurnace || '', 'Status': item.completed || item.archived ? 'CONCLUÍDA / ARQUIVADA' : (item.sourceNoteId && notes.some(n => n.id === item.sourceNoteId && getDeadlineInfo(n).isOverdue) ? 'PROGRAMADA NO KANBAN — VENCIDA' : 'PROGRAMADA NO KANBAN'),
+                    'Forno de Origem': item.sourceFurnace || '', 'Local': item.location || '', 'Status': item.completed || item.archived ? 'CONCLUÍDA / ARQUIVADA' : (item.sourceNoteId && notes.some(n => n.id === item.sourceNoteId && getDeadlineInfo(n).isOverdue) ? 'PROGRAMADA NO KANBAN — VENCIDA' : 'PROGRAMADA NO KANBAN'),
                     'Concluída em': item.completedAt ? formatDateBR(item.completedAt) : '', 'Concluída por': item.completedBy || '',
                     'Responsável': item.responsible || '', 'Demanda': item.text, 'Observação de Acompanhamento': item.followUp || ''
                 }));
                 const communicationsRows = communicationItems.map(item => ({
                     'Data': formatDateBR(item.date), 'Turma': item.shift ? getTurmaDisplayLabel(item.shift) : '', 'Prazo (dias)': item.deadlineDays || getDeadlineDays(),
-                    'Responsável': item.responsible || '', 'Comunicação': item.text,
+                    'Responsável': item.responsible || '', 'Local': item.location || '', 'Comunicação': item.text,
                     'Validade': item.expiresOn ? formatDateBR(item.expiresOn) : '',
                     'Observação de Acompanhamento': item.followUp || ''
                 }));

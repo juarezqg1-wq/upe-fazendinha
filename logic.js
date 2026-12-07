@@ -13,6 +13,42 @@ export const FURNACES = [
 ];
 export const DEADLINE_DEFAULT = 7;
 
+/** Valor do select de forno/local que abre o campo de texto livre. */
+export const CUSTOM_LOCATION_VALUE = "__OTHER__";
+/** Tamanho máximo de um local digitado (forno fixo ou área extra). */
+export const CUSTOM_LOCATION_MAX = 60;
+
+/** Normaliza um local digitado: sem espaços extras, em maiúsculas, até 60 caracteres. */
+export function normalizeCustomLocation(value) {
+  const v = String(value || "").trim().toUpperCase().replace(/\s+/g, " ");
+  return v.length > CUSTOM_LOCATION_MAX ? v.slice(0, CUSTOM_LOCATION_MAX) : v;
+}
+
+/** O local é um dos 48 fixos do quadro (FR 01–FR 38, QM, EXT 01–09)? */
+export function isFixedSlot(furnace) {
+  return FURNACES.includes(String(furnace || "").trim());
+}
+
+/** O post-it está num local digitado (fora dos 48 fixos)? */
+export function isCustomLocationNote(note) {
+  const f = String(note?.furnace || "").trim();
+  return Boolean(f) && !isFixedSlot(f);
+}
+
+/**
+ * Resolve o forno/local escolhido no modal do post-it.
+ * Retorna { furnace, error } — error é null quando válido.
+ */
+export function resolveNoteFurnace(selected, typed) {
+  if (selected === CUSTOM_LOCATION_VALUE) {
+    const loc = normalizeCustomLocation(typed);
+    return loc
+      ? { furnace: loc, error: null }
+      : { furnace: "", error: "Digite o local do post-it (ex.: Pátio, Galpão 3)." };
+  }
+  return { furnace: String(selected || "").trim(), error: null };
+}
+
 export const DEFAULT_AREAS = [
   "Civil", "Elétrica", "Mecânica", "Operação", "Segurança", "Alvenaria",
   "Caldeiraria", "Manutenção", "Engenharia", "Inspeção", "Coordenação",
@@ -62,7 +98,7 @@ export function validateOriginalNote(n) {
   if (!n || typeof n !== "object") return "post-it inválido";
   if (!String(n.text || "").trim()) return "texto obrigatório";
   if (String(n.text).length > 2000) return "texto com mais de 2000 caracteres";
-  if (n.furnace && !FURNACES.includes(String(n.furnace))) return "forno inválido";
+  if (n.furnace && String(n.furnace).length > CUSTOM_LOCATION_MAX) return "local inválido (máx. 60 caracteres)";
   if (n.deadlineDays != null) {
     const d = Number(n.deadlineDays);
     if (!Number.isFinite(d) || d < 1 || d > 365) return "prazo inválido (1–365)";

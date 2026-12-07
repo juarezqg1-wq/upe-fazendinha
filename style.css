@@ -608,6 +608,61 @@
             width: 100%;
         }
 
+        /* Post-its em locais digitados (fora dos 48 fixos): seção abaixo do grid. */
+        #customLocationsSection {
+            position: relative;
+            z-index: 2;
+            padding: 12px 14px 14px;
+            border-top: 1.5px solid var(--acrylic-line);
+        }
+        #customLocationsSection:empty { display: none; }
+        .custom-locations-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .custom-locations-title {
+            font-size: 14px;
+            font-weight: 850;
+            color: #1e293b;
+        }
+        .custom-location-group {
+            border: 1.5px dashed rgba(46, 76, 125, 0.35);
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-bottom: 10px;
+            background: rgba(255, 255, 255, 0.35);
+        }
+        .custom-location-group:last-child { margin-bottom: 0; }
+        .custom-location-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        .custom-location-name {
+            font-size: 13px;
+            font-weight: 850;
+            color: #1e293b;
+        }
+        .custom-location-count {
+            font-size: 11px;
+            font-weight: 800;
+            color: #475569;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 999px;
+            padding: 1px 8px;
+        }
+        .custom-location-notes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
         .board-cell {
             border-right: 1.5px solid var(--acrylic-line);
             border-bottom: 1.5px solid var(--acrylic-line);

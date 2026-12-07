@@ -1,273 +1,109 @@
-# UPE Fazendinha — Gestão Integrada (GitHub Pages + Firebase, plano gratuito)
+# UPE Fazendinha — Gestão Integrada (painel original V5.8.10, multiusuário Firebase)
 
-Painel da reunião de início de turno da UPE Fazendinha (ArcelorMittal),
-reescrito para **várias pessoas usarem ao mesmo tempo, no Android e no
-Windows, pelo navegador** — sem servidor Python, sem SQLite e sem salvar
-os dados dentro do arquivo HTML.
+Link público: **https://juarezqg1-wq.github.io/upe-fazendinha/**
 
-> Versão Firebase, feita em 06/12/2026 a partir do protótipo
-> multiusuário em `../upe-fazendinha-multiuser/` (Python + SQLite, 25/25
-> testes) e da V5.8.11. Não é ainda o sistema definitivo da empresa:
-> leia “O que falta” antes de usar na reunião.
+Esta é a **versão original do painel (V5.8.10)** portada para sincronização
+multiusuário no Firebase Realtime Database, **sem a opção "Salvar no Arquivo"**.
+A versão anterior publicada aqui era uma reescrita simplificada; esta versão
+traz de volta todo o painel original — mesmos 4 painéis, mesmas telas, mesmo
+visual — com o salvamento em nuvem no lugar do arquivo HTML local.
 
-## Como funciona
+## O que foi mantido do original
+
+- 4 painéis: **Quadro Principal** (FR 01–FR 38 + QM + EXT 01–09), **Plano do Dia**
+  (por data e turma A/B/C/D/Administrativo; setores Civil, Elétrica, Mecânica,
+  Operação, Segurança), **Kanban de Produção** (semanal) e **Comunicações**
+  (ciência/leitura).
+- Arrastar post-its entre fornos, restrições/interdições de forno, prazo
+  individual por post-it, vencimento com faixa de alerta, busca, KPIs, Modo TV.
+- Dashboard / **Indicadores**, **Histórico / Lista**, **Dados & Auditoria**,
+  **Configurações** (prazo padrão, tipos de forno, alerta de descarga,
+  webhook do Power Automate, e-mail de fallback, tabela de áreas).
+- **Restaurar Padrão** (protegido por senha), carry-forward de itens pendentes,
+  exportação Excel real (.xlsx) via SheetJS (CDN) e CSV, e-mail do plano do dia
+  via webhook do Power Automate e via Outlook (mailto).
+- Cronograma de descarga de **dezembro/2026** (68 marcações, 38 fornos) e
+  importação de novo cronograma por XLSX.
+- A senha de autorização **não fica no código**: é definida no primeiro uso de
+  uma ação protegida (mín. 4 caracteres) e guardada no Firebase só como hash
+  PBKDF2 (200.000 iterações, SHA-256) em `meta/admin` — a mesma senha que a
+  equipe já definiu continua valendo.
+
+## O que foi removido
+
+- **"💾 Salvar no Arquivo"** — removido por completo: sem botão, sem
+  `saveHtmlFileOffline()`, sem prompts de "salvar uma cópia" ao fechar, sem
+  backup automático em arquivo HTML.
+- Backup automático em IndexedDB e snapshots locais — removidos; o Firebase é
+  a fonte única de verdade e cada alteração já é persistida na hora.
+- O painel não carrega mais dados embutidos no HTML (`embedded-board-data` era
+  `{}` vazio no original) nem agenda download de HTML.
+
+## Como o salvamento funciona agora
+
+- Cada alteração (criar/editar/excluir post-it, mover entre fornos, restringir
+  forno, mudar configuração compartilhada) é escrita no **Firebase Realtime
+  Database** (projeto `upe-fazendinha`, plano Spark gratuito) e aparece para
+  toda a equipe em **tempo real** (listeners `onValue`).
+- **Concorrência otimista**: cada post-it tem um campo `version`; ao editar um
+  registro que outra pessoa alterou no meio do caminho, o painel avisa antes
+  de sobrescrever.
+- **Exportar pacote JSON** (em Dados & Auditoria) continua disponível para
+  cópia externa sob demanda; importar pacote mescla por ID, preferindo a
+  versão com atualização mais recente.
+- **Só neste navegador** (localStorage, nunca vai para o Firebase): URL do
+  webhook do Power Automate, e-mail de fallback, envio automático, nome do
+  operador e identificador do dispositivo.
+
+## Nós do banco (regras em database.rules.json)
 
 ```
-Android / Windows (navegador ou PWA, pelo link do GitHub Pages)
-        │  HTTPS
-        ▼
-  GitHub Pages  ── serve só os arquivos estáticos (HTML/CSS/JS, ~30 KB)
-        │
-        ▼
-  Firebase Realtime Database (plano Spark, gratuito)
-        │  listeners em tempo real: o que um muda aparece na hora
-        │  para todos os outros, sem recarregar a página
-        ▼
-  Firebase Auth anônimo + senha da equipe (hash PBKDF2 no banco)
+panel/notes            post-its do Quadro Principal (mapa id -> nota, com version)
+panel/boards/production    itens do Kanban de Produção
+panel/boards/communications itens de Comunicações (com ciência/leitura)
+panel/restrictions     interdições { active: bool, reason, ... }
+panel/furnaceTypes     sobrescritas de tipos de forno { type, updatedAt, updatedBy }
+panel/discharge        cronograma de descarga { months: { "2026-12": { plannedByDate } } }
+panel/settings         { deadlineDays (1–365), dischargeAlert, areas, defaultShift }
+panel/emailConfig      { to, cc } (destinatários do plano do dia)
+panel/audit            trilha de auditoria (últimos 200 ouvidos; 2.500 no original)
+meta/admin             hash PBKDF2 da senha da equipe
 ```
 
-| Antes (HTML V5.8.10 / V5.8.11) | Agora (esta versão) |
+Regras: negação total por padrão, `auth != null` em todos os nós, validação
+de texto (1–2000 caracteres), `version >= 1`, prazo 1–365, tipo de forno
+1–120 caracteres. **As regras ainda precisam ser publicadas no Console do
+Firebase** (Realtime Database → Regras) — esta versão foi publicada sem
+alterar as regras que já estavam lá; publique `database.rules.json` antes de
+usar os novos nós `panel/*` (as regras antigas de `notes/restrictions/meta/
+admin/audit/discharge/acks` foram mantidas).
+
+## Arquivos
+
+| Arquivo | Papel |
 |---|---|
-| Dados no `localStorage` de um computador e embutidos no HTML ao salvar | Dados no Firebase Realtime Database |
-| Arquivo cresce a cada mudança e trava o navegador | `index.html` tem 9 KB e **não cresce** — os dados vão para o Firebase |
-| Cada computador vê só os seus dados | Todos veem o mesmo quadro, em tempo real |
-| Duas pessoas editando = uma sobrescreve a outra sem aviso | Concorrência otimista: edição com versão velha é recusada na transação e mostra o texto atual, sem perder nada |
-| Senha escrita no código (V5.8.10) | Senha definida no primeiro uso, guardada só como hash PBKDF2 no banco |
+| `index.html` | Estrutura do painel (corpo original V5.8.10) |
+| `style.css` | CSS original |
+| `app.js` | JS original (5.960 linhas), com persistência trocada para Firebase |
+| `firebase-bridge.js` | Módulo ES: SDK v10.14.1, Auth anônimo, hash PBKDF2, seed de descarga, listeners |
+| `logic.js` | Lógica pura (prazo/vencimento, validação, sanitização) — testada |
+| `firebase-config.js` | Config real do projeto upe-fazendinha (identificadores públicos do app web) |
+| `database.rules.json` | Regras do Realtime Database (publicar no Console) |
+| `furnace-types.json` | Rótulos padrão dos 38 fornos |
+| `discharge-seed.json` | Cronograma dez/2026 (68 marcações) |
+| `manifest.json`, `icon.svg`, `sw.js` | PWA (service worker v3, network-first no app shell) |
+| `tests/test_logic.mjs` | Testes da lógica pura |
 
-## O que foi construído
+## Publicar novamente (GitHub Pages)
 
-```
-upe-fazendinha-firebase/
-├── index.html                  # 9 KB — a página; nenhum dado embutido nela
-├── app.js                      # cliente: 4 painéis, Firebase, trava de senha, CSV, modo TV
-├── logic.js                    # lógica pura (vencimento, dashboard, conflito, CSV) — testada
-├── firebase-config.js          # ÚNICO arquivo a preencher (config do seu projeto Firebase)
-├── firebase-config.example.js  # exemplo fictício de como fica a config
-├── database.rules.json         # regras do Realtime Database — PUBLICAR no console
-├── style.css                   # layout claro corporativo, laranja ArcelorMittal
-├── manifest.json / sw.js / icon.svg   # PWA (instalável no Android/Windows, com HTTPS)
-├── furnace-types.json          # tipos de forno FR 01–FR 38 (extraídos da V5.8.11)
-├── discharge-seed.json         # cronograma de descarga dez/2026 (68 marcações, 38 fornos)
-├── .nojekyll / .gitignore
-├── tests/test_logic.mjs        # testes da lógica (sem Firebase)
-└── README.md                   # este arquivo
+```bash
+git add -A && git commit -m "..." && git push origin main
+# O GitHub Pages publica automaticamente a branch main (raiz).
 ```
 
-### Funcionalidade preservada
+## Testes
 
-- **4 painéis:** Quadro Principal (FR 01–FR 38 + QM + EXT 01–09), Plano do
-  Dia (por data/turma; setores Civil, Elétrica, Mecânica, Operação,
-  Segurança), Kanban de Produção (por data planejada), Comunicações (com
-  confirmação de leitura).
-- **Post-its:** texto, responsável, autor, turma, data, data prevista,
-  prazo em dias (padrão 7), atualização/retorno, concluir.
-- **Alertas:** vencidos (banner + célula pulsando em vermelho), descarga
-  do dia (célula pulsando em verde — dez/2026 semeado na primeira
-  abertura), forno livre, acesso proibido (com motivo e operador; liberar
-  exige a senha).
-- **Dashboard:** KPIs (ativos por painel, vencidos, fornos livres,
-  descarga de hoje), busca, filtros, relógio ao vivo, modo TV.
-- **Auditoria:** criação/edição/exclusão/restrição/liberação/troca de
-  senha registradas com autor e horário, lidas do Firebase (últimas 100).
-- **Exportação:** CSV gerado no navegador (botão “Excel (CSV)”) — o XLSX
-  da V5.8.11 não foi reimplementado aqui (ver “O que falta”).
-- **Senha de autorização:** definida no primeiro uso, hash PBKDF2 com
-  salt (200.000 iterações, SHA-256) guardado em `meta/admin` no banco.
-  **Nada da senha antiga da V5.8.10 está neste código.** A sessão
-  destravada fica só em `sessionStorage` — fechar a aba trava de novo.
-
-### Estrutura dos dados no Firebase
-
+```bash
+node tests/test_logic.mjs        # 28 testes da lógica pura
+for f in app.js logic.js firebase-bridge.js firebase-config.js sw.js; do node --check $f; done
 ```
-/notes/{id}            {board, slot, text, responsible, author, shift,
-                        date, planned_for, deadline_days, completed,
-                        follow_up, created_at, updated_at, version, deleted}
-/restrictions/{slot}   {reason, operator, active, created_at, updated_at}
-/acks/{noteId}/{user}  {at}
-/audit/{pushId}        {at, user, action, note_id, detail}
-/discharge/{data}/{forno}  true
-/meta/admin            {passwordHash, createdAt, updatedAt}
-/meta/seed             {dischargeSeeded, version, seededAt, months}
-```
-
-## Setup passo a passo (o que o Juarez ainda precisa fazer)
-
-Nada aqui foi publicado. Nenhum projeto Firebase e nenhum repositório
-GitHub foram criados — esses passos usam as contas dele e precisam da
-aprovação dele para o nome/visibilidade do repositório.
-
-### A. Criar o projeto Firebase (plano Spark, gratuito, sem cartão)
-
-1. Abra <https://console.firebase.google.com> e clique em **Criar projeto**.
-   Nome sugerido: `upe-fazendinha`. Desative o Google Analytics (não é
-   necessário) e crie o projeto.
-2. No menu **Build > Realtime Database**, clique em **Criar banco de
-   dados**. Escolha a região mais próxima (ex.: `us-central1`) e inicie
-   em **modo bloqueado** (locked mode).
-3. No menu **Build > Authentication > Sign-in method**, ative
-   **Anonymous** (Anônimo). Sem isso, o app não consegue entrar e as
-   regras negam tudo — o painel mostra o erro na tela.
-4. Em **Configurações do projeto > Seus apps**, clique no ícone **Web
-   (`</>`)**, registre o app (nome sugerido: `upe-fazendinha-web`) e
-   copie a configuração que aparece (`apiKey`, `authDomain`,
-   `databaseURL`, `projectId`, `storageBucket`, `messagingSenderId`,
-   `appId`).
-5. Publique as regras do banco: em **Realtime Database > Regras**, apague
-   o conteúdo, cole o arquivo `database.rules.json` desta pasta e clique
-   em **Publicar**. Sem isso, o banco fica com as regras padrão e o app
-   não lê nem escreve nada.
-6. **Segurança da chave:** a `apiKey` da configuração web não é uma
-   senha, mas restrinja-a: no Google Cloud Console > APIs e serviços >
-   Credenciais, edite a chave do navegador e limite os referenciadores
-   HTTP ao seu domínio do GitHub Pages (ex.:
-   `https://juarezqg1-wq.github.io/*`). Isso impede que outro site use a
-   sua chave.
-
-### B. Preencher a configuração e subir para o GitHub
-
-1. Copie `firebase-config.example.js` para `firebase-config.js` (o
-   arquivo já existe nesta pasta com os valores de exemplo) e substitua
-   cada `COLE_AQUI_...` pelo valor copiado no passo A.4. Não coloque
-   nenhuma senha neste arquivo.
-2. Crie o repositório no GitHub (nome sugerido: `upe-fazendinha`).
-   **Recomendado: privado**, se a conta permitir — o código não contém
-   senha, mas o painel é interno da empresa. Se for público, qualquer
-   pessoa com o link do Pages pode abrir a tela de senha (e só entra
-   quem souber a senha da equipe).
-3. Suba esta pasta inteira para o repositório (o `firebase-config.js`
-   preenchido precisa ir junto, senão o Pages não conecta).
-4. No GitHub, vá em **Settings > Pages > Build and deployment > Deploy
-   from a branch**, escolha a branch `main` e a pasta `/ (root)`, e
-   salve. O link fica em `https://<seu-usuario>.github.io/upe-fazendinha/`
-   (ex.: `https://juarezqg1-wq.github.io/upe-fazendinha/`).
-5. Aguarde 1–2 minutos e abra o link. Se aparecer a tela **“Configurar
-   o Firebase”**, a configuração ainda está com os valores de exemplo —
-   volte ao passo B.1.
-
-### C. Primeira abertura (definir a senha da equipe)
-
-1. Na primeira abertura, o painel pede para **definir a senha da equipe**
-   (ao menos 4 caracteres). Escolha uma senha só da equipe e guarde-a
-   fora do código.
-2. Depois disso, cada abertura pede a senha. Fechar a aba trava de novo.
-3. Para trocar, use o botão **Senha** no topo e preencha a senha atual
-   e a nova. A troca fica registrada na auditoria.
-4. Se a senha for esquecida: apague o nó `meta/admin` no console do
-   Firebase (Realtime Database > Dados) e, na próxima abertura, defina
-   uma senha nova. Não há recuperação por e-mail — a senha é só da equipe.
-
-### D. Testar com dois dispositivos
-
-1. Abra o link no celular e no PC, com a mesma senha da equipe.
-2. No PC, crie um post-it no FR 01. Ele deve aparecer no celular em
-   poucos segundos, sem recarregar.
-3. No celular, edite o mesmo post-it. No PC, sem recarregar, abra o
-   mesmo post-it para editar e tente salvar com o texto antigo: o painel
-   deve mostrar **“Outra pessoa alterou este post-it enquanto você
-   editava”** e não sobrescrever o texto novo.
-4. Teste excluir um post-it (pede a senha) e confirmar a leitura de um
-   comunicado. Confira a auditoria no botão **Auditoria**.
-
-## Limites do plano gratuito (Spark) — verificado em 06/12/2026
-
-| Recurso | Limite gratuito | O que acontece se passar |
-|---|---|---|
-| Realtime Database — armazenado | 1 GB | Escritas passam a falhar |
-| Realtime Database — download | 10 GB/mês | Leituras passam a falhar até o próximo mês |
-| Realtime Database — conexões simultâneas | 100 | O 101º usuário não conecta |
-| Firestore (não usado aqui) | 50 mil leituras/dia, 20 mil escritas/dia, 1 GiB | — |
-| Firebase Hosting (não usado aqui) | 10 GB armazenados, 360 MB/dia de transferência | — |
-
-Para uma equipe de turno com post-its de texto, esses limites são
-folgados: 1 GB cabem anos de post-its, e 100 pessoas ao mesmo tempo é
-muito acima de uma reunião de turno. O risco real do gratuito é o
-download: se o painel ficar aberto em muitas TVs o dia todo, cada
-atualização conta — ainda assim, texto é leve e 10 GB/mês é bastante.
-
-## Backup / exportação
-
-- **Exportar:** botão **Excel (CSV)** no topo baixa todos os post-its
-  ativos em CSV. Faça isso ao fim da semana e guarde o arquivo.
-- **Backup do banco:** no console do Firebase, Realtime Database >
-  Dados > ⋮ > **Exportar JSON**. Guarde uma cópia por mês. Não há
-  backup automático no plano Spark.
-- **Restaurar:** no mesmo menu, **Importar JSON** com o arquivo
-  exportado. Cuidado: importar sobrescreve os dados atuais.
-
-## Segurança — leia com atenção
-
-- **O link público sozinho não é segurança.** Qualquer pessoa com o
-  link abre a tela de senha, mas só entra quem souber a senha da equipe.
-  Não compartilhe o link fora da equipe e não coloque dados pessoais
-  sensíveis no painel.
-- **As regras (`database.rules.json`) negam tudo por padrão** e só
-  permitem leitura/escrita para usuários autenticados (Auth anônimo) nos
-  caminhos do app, com validação mínima dos post-its. Publique-as — sem
-  elas, o banco não funciona; com as regras padrão do Firebase, também não.
-- **Limite honesto:** o Auth anônimo não identifica a equipe. Uma
-  pessoa com o link e a configuração pode obter uma sessão anônima e
-  chamar o banco diretamente, contornando a trava de senha do app. A
-  senha da equipe é uma trava do aplicativo, não uma credencial do
-  Firebase. Para proteção real por usuário, ative Authentication >
-  Email/senha, crie um login por pessoa e troque `auth != null` nas
-  regras por uma checagem de e-mail/UID autorizado — ver “Para
-  endurecer depois”.
-- **Nunca coloque a senha da equipe no código, no GitHub ou no chat.**
-  Ela vive só como hash em `meta/admin` no Firebase.
-
-## O que foi testado (e o que NÃO foi)
-
-Testado localmente, sem projeto Firebase real:
-
-- `node tests/test_logic.mjs` — **lógica pura, sem Firebase**:
-  vencimento, validação, conflito de versão (Alice/Bob), dashboard,
-  seed de descarga (68 marcações, 38 fornos), CSV, chave de usuário e
-  hash PBKDF2. Ver o resultado na entrega.
-- `node --check` em `app.js`, `logic.js` e `firebase-config.js` —
-  sintaxe OK.
-- Servidor estático local (`python3 -m http.server`) + `curl`: a página
-  carrega e, com a configuração ainda de exemplo, mostra a tela
-  **“Configurar o Firebase”** sem tentar conectar a nada.
-
-**NÃO testado ao vivo (não foi possível aqui, e não foi alegado):**
-
-- Não há Firebase CLI nem emulador do Firebase instalado nesta VM, e
-  nenhum projeto Firebase foi criado — então **nenhum teste com
-  Realtime Database real passou**. A sincronização em tempo real, a
-  transação de conflito, o Auth anônimo e as regras só serão provadas
-  no passo D, depois do setup.
-- Nenhum teste visual em celular real ou TV foi feito (não há navegador
-  disponível nesta VM). A responsividade é a mesma do protótipo
-  (media queries 900px/640px), verificada só por inspeção do CSS.
-- Nenhum repositório GitHub foi criado e nada foi publicado no Pages.
-
-## O que falta / limites conhecidos
-
-- [ ] Setup do Firebase e do GitHub Pages (passos A–C acima) — **bloqueador para uso real**.
-- [ ] Login por usuário (hoje é senha compartilhada da equipe + Auth anônimo; qualquer pessoa com o link e a senha entra).
-- [ ] Exportação XLSX igual à original (hoje é CSV; o conteúdo é o mesmo).
-- [ ] Importação do cronograma de descarga por arquivo XLSX (hoje só dez/2026 está semeado; janeiro precisa ser importado — pode ser feito colando os dados em `discharge-seed.json` ou escrevendo em `/discharge` no console).
-- [ ] Transferência automática de pendências entre dias no Plano do Dia (hoje o filtro “Vencidos” mostra as pendências).
-- [ ] Envio do Plano do Dia por e-mail / Power Automate (existia na V5.8.11; não reimplementado — precisa da URL do webhook da empresa).
-- [ ] Backup automático do banco (hoje é manual, ver acima).
-
-## Para endurecer depois (quando a equipe crescer)
-
-1. Ative **Authentication > Email/senha** e crie um usuário por pessoa.
-   No `app.js`, troque o `signInAnonymously` por `signInWithEmailAndPassword`
-   e a trava de senha da equipe deixa de ser necessária para abrir o painel
-   (a senha de autorização para excluir/liberar pode continuar).
-2. Em `database.rules.json`, troque `auth != null` por
-   `auth.token.email.matches(/@arcelormittal\\.com$/)` (ou a lista de
-   UIDs autorizados) nos caminhos de escrita.
-3. Se o volume crescer, migre de Realtime Database para Firestore
-   (mesmo projeto Spark) — a estrutura de dados é a mesma, muda só o SDK.
-
-## Decisão que ainda falta do Juarez
-
-1. **Criar o projeto Firebase e o repositório GitHub** (passos A–B) — ou
-   me autorizar com o nome/visibilidade do repositório para eu subir o
-   código por ele. Sem isso, não há link para mandar para a equipe.
-2. **Quem pode excluir/liberar:** manter a senha compartilhada da
-   equipe, ou passar para login por pessoa (item 1 de “Para endurecer
-   depois”)?

@@ -7,8 +7,8 @@
    atualização publicada (ex.: o botão Configurações) chega no celular
    sem precisar limpar o cache. Só os dados estáticos continuam
    cache-first. */
-const CACHE = 'upe-fazendinha-firebase-v2';
-const SHELL = ['./', './index.html', './style.css', './app.js', './logic.js'];
+const CACHE = 'upe-fazendinha-firebase-v3';
+const SHELL = ['./', './index.html', './style.css', './app.js', './logic.js', './firebase-bridge.js'];
 const STATIC_ASSETS = ['./manifest.json', './icon.svg', './furnace-types.json', './discharge-seed.json'];
 const ASSETS = SHELL.concat(STATIC_ASSETS);
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).catch(() => {})); self.skipWaiting(); });

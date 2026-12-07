@@ -1,212 +1,1159 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#FF3700">
-<title>Gestão Integrada — UPE Fazendinha | ArcelorMittal (Multiusuário)</title>
-<link rel="stylesheet" href="./style.css">
-<link rel="manifest" href="./manifest.json">
-<link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#FF3700">
+    <title>GESTÃO ESTRUTURAL - UPE - FAZENDINHA | ArcelorMittal • Gestão Integrada V5.8.10 • Multiusuário Firebase</title>
+    <!-- SheetJS para exportação real em Excel (.xlsx) -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="./style.css">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
 </head>
-<body>
-<header>
-  <div class="brand">
-    <div class="badge">AM</div>
-    <div><b>UPE FAZENDINHA</b><span>ArcelorMittal • Gestão Integrada • Multiusuário • Firebase</span></div>
-  </div>
-  <nav class="tabs" id="tabs" aria-label="Painéis">
-    <button class="tab active" data-board="main">Quadro Principal <span id="cMain">0</span></button>
-    <button class="tab" data-board="daily">Plano do Dia <span id="cDaily">0</span></button>
-    <button class="tab" data-board="production">Produção <span id="cProd">0</span></button>
-    <button class="tab" data-board="communications">Comunicações <span id="cComm">0</span></button>
-  </nav>
-  <div class="actions">
-    <div class="userbox">
-      <input id="userName" placeholder="Seu nome" maxlength="60" aria-label="Seu nome">
-      <select id="userShift" aria-label="Turma"></select>
-    </div>
-    <button class="btn btn-dark" id="btnTv" title="Modo TV / tela cheia">📺 Modo TV</button>
-    <button class="btn btn-outline" id="btnAudit">Auditoria</button>
-    <button class="btn btn-outline" id="btnAdmin">Senha</button>
-    <button class="btn btn-outline" id="btnSettings" title="Prazo, tipos de forno, descarga e Power Automate">⚙️ Configurações</button>
-    <button class="btn btn-green" id="btnExport">⬇ Excel (CSV)</button>
-    <button class="btn btn-primary" id="btnRefresh">↻ Atualizar</button>
-  </div>
-</header>
 
-<div class="controls">
-  <div class="row">
-    <div class="search"><input id="search" placeholder="Buscar post-it, forno, responsável..." aria-label="Buscar"></div>
-    <div class="clock">📅 <span id="liveDate">--/--/----</span> 🕒 <span id="liveTime">--:--:--</span> · <span id="updatedAt">—</span></div>
-    <div class="kpis" id="kpis"></div>
-  </div>
-  <div class="row">
-    <div class="pills" id="filters">
-      <button class="pill active" data-f="all">Todos (<span id="nAll">0</span>)</button>
-      <button class="pill" data-f="overdue">⚠️ Vencidos (<span id="nOver">0</span>)</button>
-      <button class="pill" data-f="restricted">🚫 Acesso Proibido (<span id="nRestr">0</span>)</button>
-      <button class="pill" data-f="discharge">🟢 Descarga hoje (<span id="nDisch">0</span>)</button>
-    </div>
-    <div class="row" id="dailyFilters" style="display:none;gap:6px">
-      <input type="date" id="dailyDate" aria-label="Data do Plano do Dia">
-      <select id="dailyShift" aria-label="Turma do Plano do Dia"></select>
-      <button class="btn btn-outline" id="btnCarry">↪ Trazer pendências</button>
-    </div>
-    <span class="hint" id="hint">Os dados ficam no Firebase, não neste arquivo. O que você muda aparece para todo mundo, na hora.</span>
-  </div>
-</div>
+    <!-- ======================================================================
+         CABEÇALHO CORPORATIVO CLARO
+         ====================================================================== -->
+    <header class="app-header">
+        <div class="header-left">
+            <div class="brand-block">
+                <div class="brand-badge-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                        <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                    </svg>
+                </div>
+                <div>
+                    <div class="brand-title">UPE FAZENDINHA</div>
+                    <span class="brand-sub">Gestão Estrutural • ArcelorMittal</span>
+                </div>
+            </div>
 
-<div class="banner" id="overdueBanner"></div>
+            <nav class="board-switcher" aria-label="Alternar entre painéis">
+                <button type="button" id="tabMainBoard" class="tab-btn active" onclick="switchBoard('main')">
+                    🔥 Quadro Principal (Fornos)
+                    <span class="tab-badge" id="badgeMainCount">0</span>
+                </button>
+                <button type="button" id="tabDailyBoard" class="tab-btn" onclick="switchBoard('daily')">
+                    📋 Plano do Dia
+                    <span class="tab-badge" id="badgeDailyCount">0</span>
+                </button>
+                <button type="button" id="tabProductionBoard" class="tab-btn extra-board-tab" onclick="switchBoard('production')" title="Kanban semanal de produção">
+                    📅 Kanban Produção
+                    <span class="tab-badge" id="badgeProductionCount">0</span>
+                </button>
+                <button type="button" id="tabCommunicationsBoard" class="tab-btn extra-board-tab" onclick="switchBoard('communications')" title="Mural de comunicações">
+                    📣 Comunicações
+                    <span class="tab-badge" id="badgeCommunicationsCount">0</span>
+                </button>
+            </nav>
+        </div>
 
-<!-- Tela de configuração: aparece quando firebase-config.js ainda está com os valores de exemplo. -->
-<main id="setupMain" style="display:none">
-  <div class="wrap"><div class="board"><div class="board-head">
-    <h1>Configurar o Firebase</h1>
-    <p>Este painel ainda não está conectado a nenhum projeto Firebase.</p>
-  </div><div class="list">
-    <div class="card">
-      <h3>1. Crie o projeto Firebase (gratuito, plano Spark)</h3>
-      <p>Em console.firebase.google.com, crie um projeto, ative o Realtime Database (modo bloqueado) e o Authentication &gt; Anonymous.</p>
-    </div>
-    <div class="card">
-      <h3>2. Copie a configuração web</h3>
-      <p>Em Configurações do projeto &gt; Seus apps &gt; Web, copie os 7 campos e cole no arquivo <b>firebase-config.js</b>, no lugar de cada “COLE_AQUI_...”.</p>
-    </div>
-    <div class="card">
-      <h3>3. Publique as regras do banco</h3>
-      <p>No Realtime Database &gt; Regras, cole o conteúdo do arquivo <b>database.rules.json</b> desta pasta e clique em Publicar.</p>
-    </div>
-    <div class="card">
-      <h3>4. Publique no GitHub Pages</h3>
-      <p>Suba esta pasta para o repositório e ative Settings &gt; Pages &gt; Deploy from a branch (main, pasta raiz). O passo a passo completo está no README.md.</p>
-    </div>
-    <div class="card">
-      <h3>Depois de configurar</h3>
-      <p>Recarregue esta página. Na primeira abertura, você vai definir a senha da equipe — ela fica guardada no banco só como hash, nunca no código.</p>
-    </div>
-  </div></div></div>
-</main>
+        <div class="header-actions">
+            <button type="button" class="btn btn-primary" onclick="openQuickAddModal()">
+                ＋ Novo Post-it
+            </button>
+            <button type="button" class="btn btn-dashboard" onclick="openDashboardModal()" title="Abrir painel gerencial de indicadores automáticos">
+                📈 Indicadores
+            </button>
+            <button type="button" class="btn btn-outline" onclick="openGovernanceModal()" title="Backup, auditoria, recuperação e pacote de dados">
+                🛡️ Dados &amp; Auditoria
+            </button>
+            <button type="button" class="btn btn-excel" onclick="exportToExcel()">
+                📊 Exportar Excel
+            </button>
+            <button type="button" class="btn btn-outline" onclick="openTableModal()">
+                📜 Histórico / Lista
+            </button>
+            <button type="button" class="btn btn-outline" onclick="openSettingsModal()">
+                ⚙️ Configurações
+            </button>
+            <button type="button" class="btn btn-outline" onclick="toggleTVMode()">
+                📺 Modo TV
+            </button>
+            <button type="button" class="btn btn-outline" onclick="openRestoreConfirmModal()" title="Restaurar dados padrão (requer senha)">
+                ↺ Restaurar Padrão
+            </button>
+        </div>
+    </header>
 
-<main id="boardMain"><div class="wrap" id="boardWrap"></div></main>
-<footer id="foot">Protótipo multiusuário • GitHub Pages + Firebase Realtime Database (Spark) • <span id="activeUsers"></span></footer>
+    <!-- ======================================================================
+         BARRA DE CONTROLES (BUSCA + DATA/HORA EM TEMPO REAL + KPIS + FILTROS)
+         ====================================================================== -->
+    <section class="control-bar">
+        <div class="control-row">
+            <div class="search-clock-group">
+                <div class="search-input-wrap">
+                    <input
+                        type="text"
+                        id="searchInput"
+                        class="search-input"
+                        placeholder="Buscar forno (ex: FR 08), texto ou responsável..."
+                        oninput="onSearchInput()"
+                    />
+                    <button type="button" id="searchClearBtn" class="search-clear-btn" onclick="clearSearchInput()" title="Limpar busca">✕</button>
+                </div>
+                <div class="live-clock-box" title="Data do dia e horário atual em tempo real">
+                    <span>📅 <span id="liveDateText">--/--/----</span></span>
+                    <span style="color:#cbd5e1;">|</span>
+                    <span>🕒 <span id="liveTimeText">--:--:--</span></span>
+                </div>
+            </div>
 
-<!-- Modal de acesso da equipe (trava de senha) -->
-<div class="modal-bg" id="gateModal"><div class="modal" style="max-width:420px">
-  <div class="modal-head"><h3 id="gateTitle">Acesso da equipe</h3></div>
-  <div class="modal-body">
-    <p style="font-size:13px;color:#475569" id="gateInfo">Digite a senha da equipe para abrir o painel.</p>
-    <div class="field"><label>Senha da equipe</label><input type="password" id="gatePw" autocomplete="off" placeholder="Ao menos 4 caracteres"></div>
-    <div id="gateMsg" style="font-size:12.5px;font-weight:700;color:#dc2626"></div>
-  </div><div class="modal-foot">
-    <span></span>
-    <button class="btn btn-primary" id="btnGateGo">Entrar</button>
-  </div>
-</div></div>
+            <div class="kpi-strip">
+                <div class="kpi-chip clickable" onclick="switchBoard('main')" title="Ir para o Quadro Principal">
+                    <span>Ativos no Quadro:</span>
+                    <strong id="kpiActiveMain">0</strong>
+                </div>
+                <div class="kpi-chip clickable" onclick="switchBoard('daily')" title="Ir para o Plano do Dia">
+                    <span>No Plano do Dia:</span>
+                    <strong id="kpiActiveDaily" style="color:#2563eb;">0</strong>
+                </div>
+                <div class="kpi-chip clickable kpi-alert" onclick="setStatusFilter('overdue')" title="Clique para filtrar ações vencidas no Quadro Principal">
+                    <span>⚠️ Vencidos (<span id="kpiDeadlineLabel">7d</span>):</span>
+                    <strong id="kpiOverdue" style="color:#dc2626;">0</strong>
+                </div>
+                <div class="kpi-chip" title="Fornos sem demanda ativa no Quadro Principal ou no Plano do Dia e sem restrição de acesso">
+                    <span>Fornos Livres:</span>
+                    <strong id="kpiFreeFurnaces" style="color:#059669;">0</strong>
+                </div>
+                <div class="kpi-chip clickable" onclick="setStatusFilter('restricted')" title="Clique para destacar os fornos com Aviso: Acesso Proibido">
+                    <span>🚫 Acesso Proibido:</span>
+                    <strong id="kpiRestricted" style="color:#007ec6;">0</strong>
+                </div>
+            </div>
+        </div>
 
-<!-- Modal post-it -->
-<div class="modal-bg" id="noteModal"><div class="modal">
-  <div class="modal-head"><h3 id="noteTitle">Novo post-it</h3><button class="btn btn-outline" data-close>✕</button></div>
-  <form id="noteForm"><div class="modal-body">
-    <input type="hidden" id="fId"><input type="hidden" id="fVersion"><input type="hidden" id="fBoard">
-    <div class="grid2">
-      <div class="field"><label>Local</label><select id="fSlot"></select></div>
-      <div class="field"><label>Data</label><input type="date" id="fDate" required></div>
-      <div class="field"><label>Turma</label><select id="fShift"></select></div>
-      <div class="field"><label>Prazo (dias)</label><input type="number" id="fDeadline" min="1" max="365" value="7"></div>
+        <div class="control-row">
+            <div class="filter-pills">
+                <button type="button" class="filter-pill active" id="pill-all" onclick="setStatusFilter('all')">
+                    Todos (<span id="count-all">0</span>)
+                </button>
+                <button type="button" class="filter-pill" id="pill-overdue" onclick="setStatusFilter('overdue')" style="border-color:#fca5a5; color:#b91c1c;">
+                    ⚠️ Vencidos (<span id="count-overdue">0</span>)
+                </button>
+                <button type="button" class="filter-pill" id="pill-restricted" onclick="setStatusFilter('restricted')" style="border-color:#93c5fd; color:#0369a1;">
+                    🚫 Acesso Proibido (<span id="count-restricted">0</span>)
+                </button>
+                <button type="button" class="filter-pill" id="pill-discharge" onclick="setStatusFilter('discharge')" style="border-color:#86efac; color:#166534;background:#f0fdf4;">
+                    🟢 Descarga (<span id="count-discharge">0</span>)
+                </button>
+            </div>
+
+            <div class="hint-text" id="boardHintText">
+                💡 <strong>Quadro Principal:</strong> Arraste post-its entre fornos. Células com destaque verde indicam descarga programada para a data selecionada no Dashboard; esse alerta pode ser desativado em Configurações. Use 🚫 para sinalizar acesso proibido ou clique no post-it para editar.
+            </div>
+        </div>
+    </section>
+
+    <!-- ======================================================================
+         FAIXA DE ALERTA DE POST-ITS VENCIDOS
+         ====================================================================== -->
+    <div id="overdueBanner" class="overdue-banner">
+        <div class="overdue-banner-text">
+            <span>🚨 ALERTA — AÇÕES COM PRAZO VENCIDO (<span id="bannerDeadlineDays">7</span>+ dias):</span>
+            <span id="overdueBannerList"></span>
+        </div>
+        <div class="overdue-banner-actions">
+            <button type="button" class="btn-banner-light" onclick="setStatusFilter('overdue')">
+                Filtrar Vencidos
+            </button>
+            <button type="button" class="btn-banner-light" onclick="dispatchOverdueEmails(false)">
+                🚀 Disparar Alertas por E-mail
+            </button>
+        </div>
     </div>
-    <div class="field"><label>Responsável / área</label><input id="fResp" maxlength="120" placeholder="Ex.: Manutenção; Operação"></div>
-    <div class="field"><label>Texto do post-it *</label><textarea id="fText" required maxlength="2000" placeholder="Digite a informação que deve aparecer no post-it..."></textarea></div>
-    <div class="field"><label>Atualização / retorno</label><textarea id="fFollow" maxlength="1200" placeholder="Atualizações, encaminhamentos ou retorno recebido..."></textarea></div>
-    <div class="field"><label>Data prevista (Plano do Dia)</label><input type="date" id="fPlanned"></div>
-    <label style="font-weight:700;font-size:13px"><input type="checkbox" id="fDone"> Concluído</label>
-    <div id="conflictBox" style="display:none;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px;font-size:12.5px;color:#991b1b"></div>
-  </div><div class="modal-foot">
-    <button type="button" class="btn btn-danger" id="btnDelete" style="display:none">🔒 Excluir</button>
-    <span></span>
-    <span style="display:flex;gap:8px"><button type="button" class="btn btn-outline" data-close>Cancelar</button>
-    <button class="btn btn-primary" type="submit">Salvar</button></span>
-  </div></form>
-</div></div>
 
-<!-- Modal senha / admin -->
-<div class="modal-bg" id="adminModal"><div class="modal" style="max-width:420px">
-  <div class="modal-head"><h3>Senha de autorização</h3><button class="btn btn-outline" data-close>✕</button></div>
-  <div class="modal-body">
-    <p style="font-size:13px;color:#475569" id="adminInfo">A senha serve para excluir post-it, liberar forno e trocar a senha. Ela fica guardada no Firebase só como hash — nunca no código nem no arquivo.</p>
-    <div class="field"><label>Senha atual</label><input type="password" id="adminPw" autocomplete="off" placeholder="Senha atual da equipe"></div>
-    <div class="field"><label>Nova senha</label><input type="password" id="adminNewPw" autocomplete="off" placeholder="Ao menos 4 caracteres"></div>
-    <div id="adminMsg" style="font-size:12.5px;font-weight:700;color:#dc2626"></div>
-  </div><div class="modal-foot">
-    <button class="btn btn-outline" data-close>Fechar</button>
-    <button class="btn btn-primary" id="btnAdminChange">Trocar senha</button>
-  </div>
-</div></div>
+    <!-- ======================================================================
+         PALCO DOS QUADROS ACRÍLICOS
+         ====================================================================== -->
+    <main class="stage-wrapper">
 
-<!-- Modal configurações -->
-<div class="modal-bg" id="settingsModal"><div class="modal" style="max-width:720px">
-  <div class="modal-head"><h3>⚙️ Configurações do Painel (Prazo, E-mails e Alertas)</h3><button class="btn btn-outline" data-close>✕</button></div>
-  <div class="modal-body">
-    <div class="settings-section">
-      <h4>Prazo e alerta de descarga — valem para toda a equipe</h4>
-      <p class="section-note">Estas duas configurações ficam no Firebase e valem para todo mundo. Alterá-las exige a senha da equipe destravada e fica registrado na auditoria.</p>
-      <div class="grid2">
-        <div class="field"><label for="cfgDeadlineDays">⏱️ Dias para vencimento dos post-its</label>
-          <input type="number" id="cfgDeadlineDays" min="1" max="365" value="7">
-          <span class="section-note">Válido para novos post-its; os já criados mantêm o prazo individual fixado.</span></div>
-        <div class="field"><label class="check-row" style="padding-top:24px"><input type="checkbox" id="cfgDischargeAlert" checked> <span>Destacar em verde os fornos com descarga hoje</span></label>
-          <span class="section-note">Quando desativado, o destaque verde some do Quadro Principal. A programação continua salva.</span></div>
-      </div>
+        <!-- 1. QUADRO PRINCIPAL (4 COLUNAS x 12 LINHAS) -->
+        <div id="mainBoardWrap" class="board-container main-board-wrap">
+            <div class="acrylic-board">
+                <span class="bolt bolt-tl"></span>
+                <span class="bolt bolt-tc"></span>
+                <span class="bolt bolt-tr"></span>
+                <span class="bolt bolt-bl"></span>
+                <span class="bolt bolt-bc"></span>
+                <span class="bolt bolt-br"></span>
+
+                <div class="board-header">
+                    <div></div>
+                    <h1 class="board-title">GESTÃO ESTRUTURAL - UPE - FAZENDINHA</h1>
+                    <div class="arcelor-logo-box">
+                        <!-- Logotipo ArcelorMittal vetorial fiel à imagem de referência -->
+                        <svg width="170" height="60" viewBox="0 0 230 82" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ArcelorMittal">
+                            <defs>
+                                <mask id="arcelorArcCutout">
+                                    <rect x="0" y="0" width="230" height="82" fill="white" />
+                                    <path d="M 106 44 C 138 20, 182 18, 222 36" fill="none" stroke="black" stroke-width="11.5" stroke-linecap="round" />
+                                </mask>
+                            </defs>
+                            <path
+                                d="M 168 44 C 154 24, 148 15, 154 10 C 162 4, 188 13, 218 33"
+                                fill="none"
+                                stroke="#FF3700"
+                                stroke-width="6.8"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                mask="url(#arcelorArcCutout)"
+                            />
+                            <path
+                                d="M 108 44 C 139 20, 182 18, 219 35"
+                                fill="none"
+                                stroke="#FF3700"
+                                stroke-width="7"
+                                stroke-linecap="round"
+                            />
+                            <text
+                                x="108"
+                                y="73"
+                                text-anchor="middle"
+                                font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+                                font-size="31"
+                                font-weight="400"
+                                letter-spacing="-0.3"
+                                fill="#3D3D3F"
+                            >ArcelorMittal</text>
+                        </svg>
+                    </div>
+                </div>
+
+                <div id="boardGrid" class="board-grid"></div>
+            </div>
+        </div>
+
+        <!-- 2. QUADRO PLANO DO DIA (5 DISCIPLINAS - FIEL À FOTO) -->
+        <div id="dailyBoardWrap" class="daily-board-wrap">
+            <div class="acrylic-board">
+                <span class="bolt bolt-tl"></span>
+                <span class="bolt bolt-tc"></span>
+                <span class="bolt bolt-tr"></span>
+                <span class="bolt bolt-bl"></span>
+                <span class="bolt bolt-bc"></span>
+                <span class="bolt bolt-br"></span>
+
+                <div class="daily-frame-inner">
+                    <div class="daily-top-stripe"></div>
+
+                    <div class="daily-header">
+                        <div>
+                            <button type="button" class="btn btn-blue" onclick="openDailyEmailModal()">
+                                📧 Enviar Plano do Dia
+                            </button>
+                        </div>
+                        <h2 class="daily-title">PLANO DO DIA</h2>
+                        <div class="daily-subtitle-right">
+                            <div id="dailyBoardDateLabel">Data: --/--/----</div>
+                            <div style="font-size:11px; color:#64748b;">Abra a atividade para marcar Concluído e arquivar</div>
+                        </div>
+                    </div>
+
+                    <div class="daily-schedule-toolbar no-print">
+                        <label for="dailyPlanDateFilter">Data planejada</label>
+                        <input type="date" id="dailyPlanDateFilter" class="form-control" onchange="renderBoard()" />
+                        <label for="dailyPlanShiftFilter">Turma</label>
+                        <select id="dailyPlanShiftFilter" class="form-control" onchange="renderBoard()">
+                            <option value="all">Todas as turmas</option>
+                            <option value="TURMA A">Letra A</option>
+                            <option value="TURMA B">Letra B</option>
+                            <option value="TURMA C">Letra C</option>
+                            <option value="TURMA D">Letra D</option>
+                            <option value="ADMINISTRATIVO">Administrativo</option>
+                        </select>
+                        <button type="button" class="btn btn-outline" style="padding:5px 9px;font-size:11px;" onclick="clearDailyPlanFilters()">Limpar filtros</button>
+                        <span id="dailyPlanFilterCount" class="governance-muted"></span>
+                        <button type="button" id="btnCarryForwardDaily" class="btn btn-blue" style="display:none;padding:5px 9px;font-size:11px;" onclick="carryForwardOldDailyNotes()">↪ Trazer pendências anteriores</button>
+                        <button type="button" class="btn btn-outline" style="padding:5px 9px;font-size:11px;" onclick="openDailyClosureModal()">📊 Resumo de Encerramento</button>
+                    </div>
+                    <div class="daily-columns-wrapper">
+                        <div id="dailyGrid" class="daily-grid"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. KANBAN DE PRODUÇÃO (7 DIAS x 5 DISCIPLINAS) -->
+        <div id="productionBoardWrap" class="extra-board-wrap">
+            <div class="extra-board-shell">
+                <div class="production-titlebar">KANBAN DE PRODUÇÃO</div>
+                <div class="production-schedule-toolbar no-print">
+                    <label for="productionWeekFilter">Semana planejada</label>
+                    <input type="week" id="productionWeekFilter" class="form-control" onchange="renderExtraBoards()" />
+                    <label for="productionShiftFilter">Turma</label>
+                    <select id="productionShiftFilter" class="form-control" onchange="renderExtraBoards()">
+                        <option value="all">Todas as turmas</option>
+                        <option value="TURMA A">Letra A</option>
+                        <option value="TURMA B">Letra B</option>
+                        <option value="TURMA C">Letra C</option>
+                        <option value="TURMA D">Letra D</option>
+                        <option value="ADMINISTRATIVO">Administrativo</option>
+                    </select>
+                    <button type="button" class="btn btn-outline" style="padding:5px 9px;font-size:11px;" onclick="clearProductionFilters()">Todas as semanas</button>
+                </div>
+                <div id="productionWeeklySummary" class="governance-card" style="margin:10px 12px;padding:10px 12px;"></div>
+                <div class="production-scroll" aria-label="Quadro semanal de produção; deslize horizontalmente em telas menores">
+                    <div id="productionGrid" class="production-grid"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. MURAL DE COMUNICAÇÕES -->
+        <div id="communicationsBoardWrap" class="extra-board-wrap">
+            <div class="extra-board-shell">
+                <div class="communications-titlebar">COMUNICAÇÕES</div>
+                <div class="communications-toolbar" style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
+                    <span style="font-size:12px;color:#475569;font-weight:700;">Avisos, recados e comunicações da unidade</span>
+                    <label for="communicationsShiftFilter" style="font-size:11px;font-weight:750;color:#475569;">Turma</label>
+                    <select id="communicationsShiftFilter" class="form-control" style="width:auto;min-width:145px;padding:5px 8px;font-size:11px;" onchange="renderExtraBoards()">
+                        <option value="all">Todas as turmas</option>
+                        <option value="TURMA A">Letra A</option>
+                        <option value="TURMA B">Letra B</option>
+                        <option value="TURMA C">Letra C</option>
+                        <option value="TURMA D">Letra D</option>
+                        <option value="ADMINISTRATIVO">Administrativo</option>
+                    </select>
+                    <button type="button" class="btn btn-outline" style="padding:5px 8px;font-size:11px;" onclick="document.getElementById('communicationsShiftFilter').value='all';renderExtraBoards()">Todas as turmas</button>
+                    <button type="button" class="btn btn-primary" onclick="openExtraNoteModal('communications')">＋ Nova Comunicação</button>
+                </div>
+                <div id="communicationsGrid" class="communications-canvas"></div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Botão flutuante para sair do Modo TV -->
+    <button type="button" class="tv-exit-btn" onclick="toggleTVMode()">
+        ✕ Sair do Modo TV (ESC)
+    </button>
+
+    <!-- MODAL DE INTERDIÇÃO / LIBERAÇÃO DE SEGURANÇA -->
+    <div id="securityRestrictionModal" class="modal-backdrop" style="z-index:205;" onclick="if(event.target===this) closeFurnaceRestrictionModal()">
+        <div class="modal-card modal-md">
+            <div class="modal-header modal-header-dark">
+                <h3 id="securityRestrictionModalTitle">Segurança do Forno</h3>
+                <button type="button" class="modal-close" onclick="closeFurnaceRestrictionModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="securityRestrictionFurnaceField" />
+                <div id="securityRestrictionModeText" class="info-box info-box-yellow"></div>
+                <div class="form-group">
+                    <label id="securityRestrictionReasonLabel" for="securityRestrictionReasonField">Motivo</label>
+                    <textarea id="securityRestrictionReasonField" class="form-control" maxlength="600" required placeholder="Descreva a condição de risco ou a condição que permite liberar a área..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="securityRestrictionOperatorField">Responsável / Operador</label>
+                    <input id="securityRestrictionOperatorField" class="form-control" maxlength="120" required placeholder="Identifique quem está realizando a ação" />
+                </div>
+                <div id="securityRestrictionReleaseFields" class="info-box info-box-yellow" style="display:none;">
+                    <label class="check-row"><input type="checkbox" id="securityRestrictionConfirmReleaseField" /> <span>Confirmo que a área foi inspecionada e está formalmente liberada para acesso.</span></label>
+                    <div class="form-group" style="margin-top:10px;">
+                        <label for="securityRestrictionCodeField">Código de autorização local</label>
+                        <input type="password" id="securityRestrictionCodeField" class="form-control" autocomplete="off" placeholder="Código para confirmar a liberação" />
+                    </div>
+                    <p class="governance-muted">O código local é uma barreira contra liberação acidental, não substitui a liberação formal da Segurança nem autenticação corporativa.</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeFurnaceRestrictionModal()">Cancelar</button>
+                <button type="button" id="securityRestrictionSubmitBtn" class="btn btn-danger" onclick="submitFurnaceRestrictionChange()">Confirmar</button>
+            </div>
+        </div>
     </div>
-    <div class="settings-section">
-      <h4>🏭 Tipos dos 38 fornos</h4>
-      <p class="section-note">O tipo aparece abaixo da identificação de cada forno no Quadro Principal. Qualquer alteração exige a senha da equipe e fica registrada na auditoria. Os tipos alterados aqui valem para toda a equipe, por cima da lista padrão.</p>
-      <div class="grid2">
-        <div class="field"><label for="cfgFurnaceTypeCode">Forno</label><select id="cfgFurnaceTypeCode"></select></div>
-        <div class="field"><label for="cfgFurnaceTypeValue">Tipo cadastrado</label><input type="text" id="cfgFurnaceTypeValue" maxlength="120" placeholder="Ex.: AM32 - CÂMARA RETA IG"></div>
-      </div>
-      <div style="display:flex;justify-content:flex-end;margin-top:8px">
-        <button type="button" class="btn btn-primary" id="btnFurnaceTypeChange">🔒 Alterar tipo com senha</button>
-      </div>
-    </div>
-    <div class="settings-section">
-      <h4>🔗 Power Automate e e-mails — só neste navegador</h4>
-      <p class="section-note">⚠️ A URL do Power Automate fica <b>somente neste navegador</b> e não vai para o Firebase nem para os outros computadores. O fluxo deve aceitar os campos <b>para</b>, <b>cc</b>, <b>assunto</b> e <b>corpo</b>.</p>
-      <div class="field"><label for="cfgWebhookUrl">URL HTTP do Power Automate (gatilho “Quando uma solicitação HTTP é recebida”)</label>
-        <input type="url" id="cfgWebhookUrl" placeholder="https://prod-xx.brazilsouth.logic.azure.com:443/workflows/..."></div>
-      <div class="grid2">
-        <div class="field"><label for="cfgFallbackEmail">📧 E-mail Padrão (Fallback / Cópia Geral)</label>
-          <input type="text" id="cfgFallbackEmail" placeholder="lider.fazendinha@arcelormittal.com.br"></div>
-        <div class="field"><label class="check-row" style="padding-top:24px"><input type="checkbox" id="cfgAutoSendOnLoad"> <span>Disparar alertas vencidos automaticamente ao abrir o painel</span></label></div>
-      </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 8px">
-        <label style="font-size:12.5px;font-weight:800;color:#1e293b">👥 Tabela de Áreas / Responsáveis e E-mails</label>
-        <button type="button" class="btn btn-outline" id="btnAddArea" style="padding:4px 9px;font-size:12px">+ Adicionar Área</button>
-      </div>
-      <div id="cfgAreas"></div>
-    </div>
-    <div id="cfgMsg" style="font-size:12.5px;font-weight:700;color:#dc2626"></div>
-  </div><div class="modal-foot">
-    <span style="display:flex;gap:8px;flex-wrap:wrap">
-      <button type="button" class="btn btn-outline" id="btnTestWebhook">🧪 Enviar Teste</button>
-      <button type="button" class="btn btn-danger" id="btnDispatchOverdue">🚨 Disparar Vencidos Agora</button>
-    </span>
-    <span style="display:flex;gap:8px">
-      <button type="button" class="btn btn-outline" data-close>Cancelar</button>
-      <button type="button" class="btn btn-primary" id="btnSaveSettings">💾 Salvar Configurações</button>
-    </span>
-  </div>
-</div></div>
 
-<!-- Modal auditoria -->
-<div class="modal-bg" id="auditModal"><div class="modal" style="max-width:720px">
-  <div class="modal-head"><h3>Trilha de auditoria</h3><button class="btn btn-outline" data-close>✕</button></div>
-  <div class="modal-body" id="auditList" style="font-size:12.5px"></div>
-  <div class="modal-foot"><span></span><button class="btn btn-outline" data-close>Fechar</button></div>
-</div></div>
+    <!-- ======================================================================
+         MODAL: POST-ITS DOS PAINÉIS KANBAN DE PRODUÇÃO E COMUNICAÇÕES
+         ====================================================================== -->
+    <div id="extraNoteModal" class="modal-backdrop" onclick="if(event.target===this) closeExtraNoteModal()">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="extraNoteModalTitle">Novo Post-it</h3>
+                <button type="button" class="modal-close" onclick="closeExtraNoteModal()">✕</button>
+            </div>
+            <form id="extraNoteForm" class="modal-form-layout" onsubmit="saveExtraNoteForm(event)">
+                <div class="modal-body">
+                    <input type="hidden" id="extraNoteBoardField" value="production" />
+                    <input type="hidden" id="extraNoteIdField" value="" />
+                    <div id="extraProductionFields" class="form-grid-2">
+                        <div class="form-group">
+                            <label for="extraProductionDayField">Dia da semana</label>
+                            <select id="extraProductionDayField" class="form-control" required>
+                                <option value="SEGUNDA">SEGUNDA</option><option value="TERÇA">TERÇA</option>
+                                <option value="QUARTA">QUARTA</option><option value="QUINTA">QUINTA</option>
+                                <option value="SEXTA">SEXTA</option><option value="SÁBADO">SÁBADO</option>
+                                <option value="DOMINGO">DOMINGO</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="extraProductionSectorField">Disciplina</label>
+                            <select id="extraProductionSectorField" class="form-control" required>
+                                <option value="SEGURANÇA">SEGURANÇA</option><option value="OPERAÇÃO">OPERAÇÃO</option>
+                                <option value="MECÂNICA">MECÂNICA</option><option value="ELÉTRICA">ELÉTRICA</option>
+                                <option value="CIVIL">CIVIL</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="extraNoteDateField">Data da anotação</label>
+                        <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+                            <input type="date" id="extraNoteDateField" class="form-control" required style="flex:1;min-width:170px;" />
+                            <button type="button" id="extraNoteDateUnlockBtn" class="btn btn-outline" style="display:none;white-space:nowrap;" onclick="requestDateChangeAuthorization('extraNoteDateField','Data da anotação')">🔒 Alterar com senha</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="extraNoteDeadlineDaysField">Prazo de vencimento deste post-it (dias)</label>
+                        <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+                            <input type="number" id="extraNoteDeadlineDaysField" class="form-control" min="1" max="365" step="1" placeholder="Usar padrão das Configurações" style="flex:1;min-width:140px;" />
+                            <button type="button" id="extraNoteDeadlineUnlockBtn" class="btn btn-outline" style="display:none;white-space:nowrap;" onclick="requestDeadlineChangeAuthorization('extraNoteDeadlineDaysField','Prazo de vencimento')">🔒 Alterar com senha</button>
+                        </div>
+                        <small class="governance-muted">Defina de 1 a 365 dias. Se deixar vazio na criação, será aplicado e fixado o prazo padrão das Configurações.</small>
+                    </div>
+                    <div id="extraProductionScheduleFields" class="form-group" style="display:none;">
+                        <label for="extraProductionPlannedDateField">Data planejada da produção</label>
+                        <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+                            <input type="date" id="extraProductionPlannedDateField" class="form-control" style="flex:1;min-width:170px;" />
+                            <button type="button" id="extraProductionPlannedDateUnlockBtn" class="btn btn-outline" style="display:none;white-space:nowrap;" onclick="requestDateChangeAuthorization('extraProductionPlannedDateField','Data planejada da produção')">🔒 Alterar com senha</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="extraProductionShiftField">Turma</label>
+                        <select id="extraProductionShiftField" class="form-control">
+                            <option value="TURMA A">Letra A</option>
+                            <option value="TURMA B">Letra B</option>
+                            <option value="TURMA C">Letra C</option>
+                            <option value="TURMA D">Letra D</option>
+                            <option value="ADMINISTRATIVO">Administrativo</option>
+                        </select>
+                    </div>
+                    <div id="extraCommunicationExpiryFields" class="form-group" style="display:none;">
+                        <label for="extraCommunicationExpiryField">Validade do comunicado (opcional)</label>
+                        <input type="date" id="extraCommunicationExpiryField" class="form-control" />
+                    </div>
+                    <div id="extraCommunicationReadersFields" class="form-group" style="display:none;">
+                        <label for="extraCommunicationReadersField">Pessoas / áreas que devem confirmar ciência</label>
+                        <textarea id="extraCommunicationReadersField" class="form-control" maxlength="1600" placeholder="Ex.: Juarez; Supervisor do 1º turno; Manutenção"></textarea>
+                        <span class="governance-muted">Separe os nomes por ponto e vírgula, vírgula ou quebra de linha. Sem uma lista, o painel registra ciências, mas não consegue calcular quem ainda falta.</span>
+                    </div>
+                    <div class="form-group">
+                        <label for="extraNoteResponsibleField">Área / Responsável</label>
+                        <select id="extraNoteResponsibleField" class="form-control" aria-label="Selecionar área ou responsável">
+                            <option value="">Selecione uma área / responsável...</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="extraNoteTextField">Descrição / Comunicação</label>
+                        <textarea id="extraNoteTextField" class="form-control" required maxlength="2000" placeholder="Digite a informação que deverá aparecer no post-it..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="extraNoteFollowUpField">Observação de acompanhamento (opcional)</label>
+                        <textarea id="extraNoteFollowUpField" class="form-control" maxlength="1200" placeholder="Atualizações, encaminhamentos ou retorno recebido..."></textarea>
+                    </div>
+                    <section id="communicationAckPanel" class="communication-ack-panel" style="display:none;">
+                        <div style="font-size:12px;font-weight:850;color:#1e293b;">📣 Ciência deste comunicado</div>
+                        <div class="governance-muted">Registre quem confirmou o recebimento. O nome é uma identificação declarada neste computador, não autenticação corporativa.</div>
+                        <button type="button" class="btn btn-blue" onclick="registerCommunicationAcknowledgement()">✓ Registrar minha ciência</button>
+                        <div id="communicationAckList" class="communication-ack-list"></div>
+                    </section>
+                    <section id="extraActivityRecordPanel" class="activity-record-panel" style="display:none;">
+                        <div style="font-size:12px;font-weight:850;color:#1e293b;">🧾 Registro da atividade</div>
+                        <div id="extraActivityRecordMeta" class="governance-muted"></div>
+                        <div id="extraActivityRecordList" class="activity-record-list"></div>
+                    </section>
+                    <section id="extraTransferPanel" class="extra-transfer-panel" style="display:none;" aria-label="Transferir post-it para outro painel">
+                        <div class="extra-transfer-heading">↗ Encaminhar este post-it para outro painel</div>
+                        <div class="form-group">
+                            <label for="extraTransferTargetField">Destino</label>
+                            <select id="extraTransferTargetField" class="form-control" onchange="updateExtraTransferFields()">
+                                <option value="">Selecione o destino...</option>
+                            </select>
+                        </div>
+                        <div id="extraTransferDailyFields" class="form-group" style="display:none;">
+                            <label for="extraTransferDailySectorField">Disciplina no Plano do Dia</label>
+                            <select id="extraTransferDailySectorField" class="form-control">
+                                <option value="CIVIL">CIVIL</option>
+                                <option value="ELÉTRICA">ELÉTRICA</option>
+                                <option value="MECÂNICA">MECÂNICA</option>
+                                <option value="OPERAÇÃO">OPERAÇÃO</option>
+                                <option value="SEGURANÇA">SEGURANÇA</option>
+                            </select>
+                        </div>
+                        <div id="extraTransferMainFields" class="form-group" style="display:none;">
+                            <label for="extraTransferFurnaceField">Forno de destino no Quadro Principal</label>
+                            <select id="extraTransferFurnaceField" class="form-control">
+                                <option value="">Selecione o forno...</option>
+                            </select>
+                        </div>
+                        <div id="extraTransferProductionFields" class="form-grid-2" style="display:none;">
+                            <div class="form-group">
+                                <label for="extraTransferProductionDayField">Dia no Kanban</label>
+                                <select id="extraTransferProductionDayField" class="form-control">
+                                    <option value="SEGUNDA">SEGUNDA</option><option value="TERÇA">TERÇA</option>
+                                    <option value="QUARTA">QUARTA</option><option value="QUINTA">QUINTA</option>
+                                    <option value="SEXTA">SEXTA</option><option value="SÁBADO">SÁBADO</option>
+                                    <option value="DOMINGO">DOMINGO</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="extraTransferProductionSectorField">Disciplina no Kanban</label>
+                                <select id="extraTransferProductionSectorField" class="form-control">
+                                    <option value="SEGURANÇA">SEGURANÇA</option><option value="OPERAÇÃO">OPERAÇÃO</option>
+                                    <option value="MECÂNICA">MECÂNICA</option><option value="ELÉTRICA">ELÉTRICA</option>
+                                    <option value="CIVIL">CIVIL</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button type="button" id="extraTransferSubmitBtn" class="btn btn-blue" onclick="transferExtraNoteFromModal()" disabled>↗ Transferir post-it</button>
+                        <div class="extra-transfer-note">A transferência move o post-it: ele será retirado deste painel e ficará no destino escolhido.</div>
+                    </section>
+                </div>
+                <div class="modal-footer">
+                    <span style="font-size:11px;color:#64748b;">Os post-its destes painéis são amarelos e têm texto integral.</span>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                        <button type="button" id="btnCompleteProduction" class="btn btn-success" style="display:none;" onclick="completeProductionItemFromModal()">✅ Concluir demanda</button>
+                        <button type="button" id="btnDeleteExtraNote" class="btn btn-danger" style="display:none;" onclick="openDeleteExtraNotePasswordModal()">🔒 Excluir</button>
+                        <button type="button" class="btn btn-outline" onclick="closeExtraNoteModal()">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">💾 Salvar Post-it</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
 
-<div class="toast" id="toast" role="status"></div>
-<script type="module" src="./app.js"></script>
-<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}</script>
+    <!-- ======================================================================
+         MODAL: CRIAR / EDITAR POST-IT DO QUADRO PRINCIPAL
+         ====================================================================== -->
+    <div id="noteModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="noteModalTitle">Novo Post-it</h3>
+                <button type="button" class="modal-close" onclick="closeNoteModal()">✕</button>
+            </div>
+            <form id="noteForm" class="modal-form-layout" onsubmit="saveNoteForm(event)">
+                <div class="modal-body">
+                    <input type="hidden" id="noteIdField" />
+
+                    <div id="deadlineStatusBanner" class="info-box info-box-yellow" style="display:none;"></div>
+
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="noteFurnaceField">Forno / Local</label>
+                            <select id="noteFurnaceField" class="form-control"></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="noteDateField">Data da Anotação</label>
+                            <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+                                <input type="date" id="noteDateField" class="form-control" required onchange="updateModalDeadlinePreview()" style="flex:1;min-width:170px;" />
+                                <button type="button" id="noteDateUnlockBtn" class="btn btn-outline" style="display:none;white-space:nowrap;" onclick="requestDateChangeAuthorization('noteDateField','Data da anotação')">🔒 Alterar com senha</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="noteResponsibleField">Área / Responsável</label>
+                        <select id="noteResponsibleField" class="form-control" aria-label="Selecionar área ou responsável">
+                            <option value="">Selecione uma área / responsável...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="noteDeadlineDaysField">Prazo de vencimento deste post-it (dias)</label>
+                        <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+                            <input type="number" id="noteDeadlineDaysField" class="form-control" min="1" max="365" step="1" placeholder="Usar padrão das Configurações" oninput="updateModalDeadlinePreview()" style="flex:1;min-width:140px;" />
+                            <button type="button" id="noteDeadlineUnlockBtn" class="btn btn-outline" style="display:none;white-space:nowrap;" onclick="requestDeadlineChangeAuthorization('noteDeadlineDaysField','Prazo de vencimento')">🔒 Alterar com senha</button>
+                        </div>
+                        <small class="governance-muted">Defina de 1 a 365 dias. Se deixar vazio na criação, será aplicado e fixado o prazo padrão das Configurações.</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="noteTextField">Descrição da Demanda / Observação</label>
+                        <textarea
+                            id="noteTextField"
+                            class="form-control"
+                            required
+                            placeholder="Descreva a demanda estrutural, manutenção ou observação..."
+                        ></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="dailyShiftField">Turma</label>
+                        <select id="dailyShiftField" class="form-control">
+                            <option value="TURMA A">Letra A</option>
+                            <option value="TURMA B">Letra B</option>
+                            <option value="TURMA C">Letra C</option>
+                            <option value="TURMA D">Letra D</option>
+                            <option value="ADMINISTRATIVO">Administrativo</option>
+                        </select>
+                    </div>
+
+                    <!-- Movimentação real para o Plano do Dia -->
+                    <div class="info-box info-box-blue">
+                        <div id="noteInDailyToggleRow">
+                            <label class="check-row">
+                                <input type="checkbox" id="noteInDailyField" onchange="toggleDailySectorField()" />
+                                <span>📋 Mover este post-it para o PLANO DO DIA (sai do Quadro Principal)</span>
+                            </label>
+                        </div>
+                        <div id="dailySectorWrap" style="display:none; margin-top:9px;">
+                        <label for="noteDailySectorField" style="font-size:12px; font-weight:700; display:block; margin-bottom:4px;">
+                            Disciplina no Plano do Dia:
+                        </label>
+                        <select id="noteDailySectorField" class="form-control">
+                            <option value="CIVIL">CIVIL</option>
+                            <option value="ELÉTRICA">ELÉTRICA</option>
+                            <option value="MECÂNICA">MECÂNICA</option>
+                            <option value="OPERAÇÃO">OPERAÇÃO</option>
+                            <option value="SEGURANÇA">SEGURANÇA</option>
+                        </select>
+                        <div class="form-group" style="margin-top:8px;">
+                            <label for="dailyPlannedDateField">Data planejada</label>
+                            <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+                                <input type="date" id="dailyPlannedDateField" class="form-control" style="flex:1;min-width:170px;" />
+                                <button type="button" id="dailyPlannedDateUnlockBtn" class="btn btn-outline" style="display:none;white-space:nowrap;" onclick="requestDateChangeAuthorization('dailyPlannedDateField','Data prevista do Plano do Dia')">🔒 Alterar com senha</button>
+                            </div>
+                        </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="noteFollowUpField">Observação de acompanhamento (opcional)</label>
+                        <textarea id="noteFollowUpField" class="form-control" maxlength="1200" placeholder="Atualizações, encaminhamentos ou retorno recebido..."></textarea>
+                    </div>
+                    <section id="mainTransferPanel" class="extra-transfer-panel" style="display:none;" aria-label="Transferir post-it do Quadro Principal para outro painel">
+                        <div class="extra-transfer-heading">↗ Encaminhar este post-it para outro painel</div>
+                        <div class="form-group">
+                            <label for="mainTransferTargetField">Destino</label>
+                            <select id="mainTransferTargetField" class="form-control" onchange="updateMainTransferFields()">
+                                <option value="">Selecione o destino...</option>
+                                <option value="production">Kanban de Produção</option>
+                                <option value="communications">Comunicações</option>
+                            </select>
+                        </div>
+                        <div id="mainTransferProductionFields" class="form-grid-2" style="display:none;">
+                            <div class="form-group">
+                                <label for="mainTransferProductionDayField">Dia no Kanban</label>
+                                <select id="mainTransferProductionDayField" class="form-control" onchange="updateMainTransferProductionDate()">
+                                    <option value="SEGUNDA">SEGUNDA</option><option value="TERÇA">TERÇA</option>
+                                    <option value="QUARTA">QUARTA</option><option value="QUINTA">QUINTA</option>
+                                    <option value="SEXTA">SEXTA</option><option value="SÁBADO">SÁBADO</option>
+                                    <option value="DOMINGO">DOMINGO</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="mainTransferProductionSectorField">Disciplina no Kanban</label>
+                                <select id="mainTransferProductionSectorField" class="form-control">
+                                    <option value="SEGURANÇA">SEGURANÇA</option><option value="OPERAÇÃO">OPERAÇÃO</option>
+                                    <option value="MECÂNICA">MECÂNICA</option><option value="ELÉTRICA">ELÉTRICA</option>
+                                    <option value="CIVIL">CIVIL</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="grid-column:1/-1;">
+                                <label for="mainTransferProductionDateField">Data planejada no Kanban</label>
+                                <input type="date" id="mainTransferProductionDateField" class="form-control" />
+                            </div>
+                        </div>
+                        <button type="button" id="mainTransferSubmitBtn" class="btn btn-blue" onclick="transferMainNoteFromModal()" disabled>↗ Transferir post-it</button>
+                        <div class="extra-transfer-note">A transferência move o post-it: ele será retirado do Quadro Principal e ficará no painel de destino, mantendo responsável, turma e observações.</div>
+                    </section>
+                    <!-- Atividades no Plano do Dia não podem ser transferidas para outros painéis; somente conclusão as arquiva. -->
+                    <section id="noteActivityRecordPanel" class="activity-record-panel" style="display:none;">
+                        <div style="font-size:12px;font-weight:850;color:#1e293b;">🧾 Rastreabilidade da atividade</div>
+                        <div id="noteActivityRecordMeta" class="governance-muted"></div>
+                        <div id="noteActivityRecordList" class="activity-record-list"></div>
+                    </section>
+
+                    <!-- Conclusão somente na edição de uma atividade já existente no Plano do Dia. Nunca aparece no cartão. -->
+                    <div id="completeActionBox" class="info-box info-box-green" style="display:none;">
+                        <label class="check-row">
+                            <input type="checkbox" id="noteCompletedField" onchange="updateModalDeadlinePreview()" />
+                            <span>✅ Marcar ação como CONCLUÍDA (arquiva automaticamente no Histórico)</span>
+                        </label>
+                        <div style="font-size:11.5px; margin-top:4px; color:#047857;">
+                            Ao salvar marcada como concluída, esta demanda sai do Plano do Dia e fica salva permanentemente no Histórico.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <div>
+                        <button
+                            type="button"
+                            id="btnDeleteNote"
+                            class="btn btn-danger"
+                            style="display:none;"
+                            onclick="openDeletePasswordModal()"
+                        >
+                            🔒 Excluir
+                        </button>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" class="btn btn-outline" onclick="closeNoteModal()">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">💾 Salvar Post-it</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         MODAL 2: HISTÓRICO / LISTA GERAL (BUSCA POR MÊS/ANO E FORNO)
+         ====================================================================== -->
+    <div id="tableModal" class="modal-backdrop" onclick="if(event.target===this) closeTableModal()">
+        <div class="modal-card modal-lg">
+            <div class="modal-header">
+                <h3>📜 Histórico Completo &amp; Lista Geral de Demandas</h3>
+                <button type="button" class="modal-close" onclick="closeTableModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="history-filters">
+                    <div class="form-group">
+                        <label for="histMonthFilter">Mês / Ano</label>
+                        <input type="month" id="histMonthFilter" class="form-control" onchange="renderHistoryTable()" />
+                    </div>
+                    <div class="form-group">
+                        <label for="histFurnaceFilter">Forno</label>
+                        <select id="histFurnaceFilter" class="form-control" onchange="renderHistoryTable()"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="histStatusFilter">Situação</label>
+                        <select id="histStatusFilter" class="form-control" onchange="renderHistoryTable()">
+                            <option value="all">Todos (Ativos + Histórico)</option>
+                            <option value="main">Ativos no Quadro Principal</option>
+                            <option value="daily">No Plano do Dia</option>
+                            <option value="overdue">Somente Vencidos</option>
+                            <option value="archived">Concluídos / Arquivados</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="histSearchFilter">Palavra-chave</label>
+                        <input type="text" id="histSearchFilter" class="form-control" placeholder="Texto ou responsável..." oninput="renderHistoryTable()" />
+                    </div>
+                </div>
+
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-outline" onclick="setHistoryLastMonth()">📅 Mês Passado</button>
+                        <button type="button" class="btn btn-outline" onclick="resetHistoryFilters()">Limpar Filtros</button>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span id="histCountLabel" style="font-size:12.5px; font-weight:700; color:#475569;">0 registros</span>
+                        <button type="button" class="btn btn-excel" onclick="exportFilteredHistoryToExcel()">
+                            📊 Exportar Filtro (Excel)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Forno</th>
+                                <th>Situação</th>
+                                <th>Disciplina</th>
+                                <th>Responsável</th>
+                                <th>Descrição</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <span style="font-size:12px; color:#64748b;">
+                    Os post-its concluídos no Plano do Dia são arquivados automaticamente e permanecem disponíveis para consulta.
+                </span>
+                <button type="button" class="btn btn-outline" onclick="closeTableModal()">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         MODAL 3: CONFIGURAÇÕES (PRAZO DE VENCIMENTO, POWER AUTOMATE E ÁREAS)
+         ====================================================================== -->
+    <div id="settingsModal" class="modal-backdrop">
+        <div class="modal-card modal-md">
+            <div class="modal-header">
+                <h3>⚙️ Configurações do Painel (Prazo, E-mails e Alertas)</h3>
+                <button type="button" class="modal-close" onclick="closeSettingsModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="info-box info-box-yellow">
+                    <div class="form-grid-2" style="align-items:end;">
+                        <div class="form-group">
+                            <label for="cfgDeadlineDays">⏱️ Dias para vencimento dos post-its</label>
+                            <small class="form-hint">Válido para novos post-its; registros já criados mantêm o prazo individual fixado.</small>
+                            <input type="number" id="cfgDeadlineDays" class="form-control" min="1" max="365" value="7" />
+                        </div>
+                        <div style="font-size:12px; color:#713f12;">
+                            Após este prazo sem conclusão, o forno recebe destaque de alerta. O post-it permanece amarelo e a ação entra na fila de notificação automática.
+                        </div>
+                    </div>
+                </div>
+
+                <section class="info-box info-box-blue" style="margin-top:10px;">
+                    <div style="font-weight:800; margin-bottom:7px;">🏭 Tipos dos 38 fornos</div>
+                    <p style="font-size:11.5px; color:#334155; margin-bottom:9px;">O tipo aparece abaixo da identificação de cada forno no Quadro Principal. Qualquer alteração exige a senha de autorização e fica registrada na Trilha de Auditoria.</p>
+                    <div class="form-grid-2" style="align-items:end;">
+                        <div class="form-group">
+                            <label for="cfgFurnaceTypeCode">Forno</label>
+                            <select id="cfgFurnaceTypeCode" class="form-control" onchange="updateFurnaceTypeEditor()"></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="cfgFurnaceTypeValue">Tipo cadastrado</label>
+                            <input type="text" id="cfgFurnaceTypeValue" class="form-control" maxlength="120" placeholder="Ex.: AM32 - CÂMARA RETA IG" />
+                        </div>
+                    </div>
+                    <div style="display:flex; justify-content:flex-end; margin-top:7px;">
+                        <button type="button" class="btn btn-primary" onclick="requestFurnaceTypeChange()">🔒 Alterar tipo com senha</button>
+                    </div>
+                </section>
+
+
+                <section class="info-box info-box-yellow" style="margin-top:10px;">
+                    <div style="font-weight:800; margin-bottom:6px;">🔒 Senha de autorização (equipe)</div>
+                    <p style="font-size:11.5px; color:#334155; margin-bottom:9px;">A senha não fica escrita no código nem no arquivo. Ela é definida no primeiro uso de uma ação protegida e guardada no Firebase só como hash. Use aqui para trocar.</p>
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="cfgAuthCurrentPassword">Senha atual (em branco no primeiro uso)</label>
+                            <input type="password" id="cfgAuthCurrentPassword" class="form-control" autocomplete="off" />
+                        </div>
+                        <div class="form-group">
+                            <label for="cfgAuthNewPassword">Nova senha (mín. 4 caracteres)</label>
+                            <input type="password" id="cfgAuthNewPassword" class="form-control" autocomplete="off" />
+                        </div>
+                    </div>
+                    <div style="display:flex; justify-content:flex-end; margin-top:7px;">
+                        <button type="button" class="btn btn-primary" onclick="changeAuthPassword()">🔒 Trocar senha</button>
+                    </div>
+                    <p id="cfgAuthPasswordStatus" style="font-size:11.5px; color:#64748b; margin-top:6px;"></p>
+                </section>
+
+                <section class="info-box info-box-green" style="margin-top:10px; border:1px solid #86efac; background:#f0fdf4;">
+                    <div style="font-weight:800; margin-bottom:6px; color:#166534;">Alerta de descarga no Quadro Principal</div>
+                    <label class="check-row" style="padding:5px 0; color:#14532d;">
+                        <input type="checkbox" id="cfgDischargeCellAlertEnabled" checked />
+                        <span>Destacar em verde os fornos programados para descarga na data selecionada no Dashboard</span>
+                    </label>
+                    <p style="font-size:11px; color:#166534; margin-top:4px;">Quando desativado, o destaque verde deixa de aparecer no Quadro Principal. A programação continua salva e visível no Dashboard.</p>
+                </section>
+
+                <div class="form-group">
+                    <label for="cfgWebhookUrl">🔗 URL HTTP do Power Automate (Gatilho "Quando uma solicitação HTTP é recebida")</label>
+                    <input
+                        type="url"
+                        id="cfgWebhookUrl"
+                        class="form-control"
+                        placeholder="https://prod-xx.brazilsouth.logic.azure.com:443/workflows/..."
+                    />
+                    <span style="font-size:11.5px; color:#64748b;">
+                        A URL fica somente neste navegador e não é copiada para o HTML exportado. O fluxo do Power Automate deve aceitar os campos <strong>para</strong>, <strong>cc</strong>, <strong>assunto</strong> e <strong>corpo</strong>. O envio manual pelo Outlook continua disponível.
+                    </span>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="cfgFallbackEmail">📧 E-mail Padrão (Fallback / Cópia Geral)</label>
+                        <input type="text" id="cfgFallbackEmail" class="form-control" placeholder="lider.fazendinha@arcelormittal.com.br" />
+                    </div>
+                    <div class="form-group" style="justify-content:flex-end;">
+                        <label class="check-row" style="padding:8px 0;">
+                            <input type="checkbox" id="cfgAutoSendOnLoad" />
+                            <span>Disparar alertas vencidos automaticamente ao abrir o painel</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                        <label style="font-size:12.5px; font-weight:800; color:#1e293b;">
+                            👥 Tabela de Áreas / Responsáveis e E-mails
+                        </label>
+                        <button type="button" class="btn btn-outline" style="padding:4px 9px; font-size:12px;" onclick="addAreaEmailRow('', '')">
+                            + Adicionar Área
+                        </button>
+                    </div>
+                    <div id="areaEmailsContainer"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline" id="btnTestWebhook" onclick="sendTestWebhookEmail()">🧪 Enviar Teste</button>
+                    <button type="button" class="btn btn-danger" onclick="dispatchOverdueAfterApplyingSettings()">🚨 Disparar Vencidos Agora</button>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" class="btn btn-outline" onclick="closeSettingsModal()">Cancelar</button>
+                    <button type="button" class="btn btn-primary" onclick="saveSettingsModal()">💾 Salvar Configurações</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         MODAL 4: ENVIAR PLANO DO DIA POR E-MAIL
+         ====================================================================== -->
+    <div id="dailyEmailModal" class="modal-backdrop">
+        <div class="modal-card modal-md">
+            <div class="modal-header">
+                <h3>📧 Enviar Plano do Dia por E-mail</h3>
+                <button type="button" class="modal-close" onclick="closeDailyEmailModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="info-box info-box-blue" id="dailyEmailSummaryInfo">
+                    Os destinatários combinam todos os e-mails cadastrados em Configurações + os destinatários extras abaixo.
+                </div>
+
+                <div class="form-group">
+                    <label for="dailyEmailTo">Para (Destinatários extras ou lista principal, separados por vírgula ou ponto-e-vírgula)</label>
+                    <input type="text" id="dailyEmailTo" class="form-control" placeholder="email1@arcelormittal.com.br; email2@arcelormittal.com.br" oninput="refreshDailyEmailSummary()" />
+                </div>
+
+                <div class="form-group">
+                    <label for="dailyEmailCc">Cópia (CC)</label>
+                    <input type="text" id="dailyEmailCc" class="form-control" placeholder="copia@arcelormittal.com.br" oninput="refreshDailyEmailSummary()" />
+                </div>
+
+                <div style="display:flex; justify-content:flex-end;">
+                    <button type="button" class="btn btn-outline" style="font-size:12px; padding:5px 10px;" onclick="saveDailyEmailRecipients()">
+                        💾 Salvar Destinatários Padrão
+                    </button>
+                </div>
+
+                <div id="dailyEmailScopeNotice" class="info-box info-box-yellow" style="margin:8px 0;">O e-mail inclui os itens conforme os filtros do Plano do Dia.</div>
+                <div class="form-group">
+                    <label for="dailyEmailSubject">Assunto</label>
+                    <input type="text" id="dailyEmailSubject" class="form-control" />
+                </div>
+
+                <div class="form-group">
+                    <label for="dailyEmailBody">Corpo do E-mail (gerado automaticamente com os post-its do dia)</label>
+                    <textarea id="dailyEmailBody" class="form-control" style="min-height:185px; font-family:Consolas, monospace; font-size:12px;"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="copyDailyEmailText()">📋 Copiar Texto</button>
+                <div style="display:flex; gap:7px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-blue" onclick="openDailyEmailInOutlook()">📧 Abrir no Outlook (Manual)</button>
+                    <button type="button" class="btn btn-success" id="btnSendDailyAuto" onclick="sendDailyPlanAutomatic()">
+                        🚀 Enviar Agora para Todos (0)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         MODAL 5: CONFIRMAÇÃO COM SENHA (EXCLUIR POST-IT / RESTAURAR PADRÃO)
+         ====================================================================== -->
+    <div id="passwordConfirmModal" class="modal-backdrop">
+        <div class="modal-card modal-sm">
+            <div class="modal-header modal-header-danger">
+                <h3 id="pwdModalTitle">🔒 Confirmação com Senha</h3>
+                <button type="button" class="modal-close" onclick="closePasswordConfirmModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div id="pwdModalWarning" class="info-box info-box-red"></div>
+                <div class="form-group">
+                    <label for="pwdInputField">Digite a senha de autorização:</label>
+                    <input
+                        type="password"
+                        id="pwdInputField"
+                        class="form-control"
+                        placeholder="••••"
+                        autocomplete="off"
+                        onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitPasswordConfirm(); }"
+                    />
+                    <span id="pwdErrorMsg" style="font-size:12px; color:#dc2626; font-weight:700; display:none;">
+                        Senha incorreta. Tente novamente.
+                    </span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closePasswordConfirmModal()">Cancelar</button>
+                <button type="button" class="btn btn-danger" id="pwdConfirmBtn" onclick="submitPasswordConfirm()">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         MODAL 6: PAINEL DE INDICADORES GERENCIAIS (DASHBOARD AUTOMÁTICO)
+         ====================================================================== -->
+    <div id="dashboardModal" class="modal-backdrop" onclick="if(event.target===this) closeDashboardModal()">
+        <div class="modal-card modal-xl">
+            <div class="modal-header modal-header-dark">
+                <div>
+                    <h3>📈 Dashboard de Gestão — UPE Fazendinha</h3>
+                    <div id="dashHeaderSubtitle" style="font-size:11.5px; color:#cbd5e1; margin-top:2px;">
+                        Indicadores gerados automaticamente com base nos post-its ativos e no histórico
+                    </div>
+                </div>
+                <button type="button" class="modal-close no-print" onclick="closeDashboardModal()">✕</button>
+            </div>
+            <div class="modal-body" style="background:#f1f5f9;">
+                <!-- Barra de período -->
+                <div class="dash-toolbar no-print">
+                    <div class="dash-period-group">
+                        <span style="font-size:12px; font-weight:800; color:#475569; margin-right:2px;">Período:</span>
+                        <button type="button" class="dash-period-btn active" id="dashPeriod-currentMonth" onclick="setDashboardPeriod('currentMonth')">Mês Atual</button>
+                        <button type="button" class="dash-period-btn" id="dashPeriod-lastMonth" onclick="setDashboardPeriod('lastMonth')">Mês Passado</button>
+                        <button type="button" class="dash-period-btn" id="dashPeriod-last90" onclick="setDashboardPeriod('last90')">Últimos 90 Dias</button>
+                        <button type="button" class="dash-period-btn" id="dashPeriod-all" onclick="setDashboardPeriod('all')">Todo o Histórico</button>
+                        <input
+                            type="month"
+                            id="dashCustomMonth"
+                            class="form-control"
+                            style="width:155px; padding:5px 8px; font-size:12px;"
+                            title="Escolher um mês específico"
+                            onchange="setDashboardPeriod('customMonth')"
+                        />
+                    </div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <input type="file" id="dischargeScheduleImportInput" accept=".xlsx,.xlsm,.xls" style="display:none;" onchange="importDischargeScheduleFile(event)" />
+                        <button type="button" class="btn btn-outline" onclick="document.getElementById('dischargeScheduleImportInput').click()" title="Importa a aba PRODUÇÃO X PRODUÇÃO; somente a área PROGRAMADO e as células com 1 são consideradas.">📥 Atualizar Cronograma</button>
+                        <button type="button" class="btn btn-outline" onclick="printDashboardReport()">🖨️ Imprimir / PDF</button>
+                        <button type="button" class="btn btn-excel" onclick="exportDashboardToExcel()">📊 Exportar Indicadores (Excel)</button>
+                    </div>
+                </div>
+
+                <!-- Conteúdo dinâmico do dashboard -->
+                <div id="dashboardContent" style="display:flex; flex-direction:column; gap:12px;"></div>
+            </div>
+            <div class="modal-footer no-print">
+                <span style="font-size:12px; color:#64748b;">
+                    💡 Dica: clique em qualquer <strong>forno do ranking</strong> para abrir o histórico dele ou clique em uma <strong>ação antiga</strong> para editar direto.
+                </span>
+                <button type="button" class="btn btn-outline" onclick="closeDashboardModal()">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE RESUMO DO PLANO DO DIA -->
+    <div id="dailyClosureModal" class="modal-backdrop" style="z-index:180;" onclick="if(event.target===this) closeDailyClosureModal()">
+        <div class="modal-card modal-lg">
+            <div class="modal-header modal-header-dark">
+                <div>
+                    <h3>📊 Resumo de Encerramento do Plano do Dia</h3>
+                    <div style="font-size:11.5px;color:#cbd5e1;margin-top:3px;">Planejado, concluído e pendente por disciplina</div>
+                </div>
+                <button type="button" class="modal-close" onclick="closeDailyClosureModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-grid-2">
+                    <div class="form-group"><label for="dailyClosureDateField">Data planejada</label><input type="date" id="dailyClosureDateField" class="form-control" onchange="refreshDailyClosureSummary()" /></div>
+                    <div class="form-group"><label for="dailyClosureShiftField">Turma</label><select id="dailyClosureShiftField" class="form-control" onchange="refreshDailyClosureSummary()"><option value="all">Todas as turmas</option><option value="TURMA A">Letra A</option><option value="TURMA B">Letra B</option><option value="TURMA C">Letra C</option><option value="TURMA D">Letra D</option><option value="ADMINISTRATIVO">Administrativo</option></select></div>
+                </div>
+                <div id="dailyClosureMetrics" class="governance-grid"></div>
+                <div class="form-group"><label for="dailyClosureTextField">Resumo para passagem de turno / e-mail</label><textarea id="dailyClosureTextField" class="form-control" style="min-height:260px;font-family:Consolas,monospace;font-size:12px;" readonly></textarea></div>
+            </div>
+            <div class="modal-footer">
+                <span class="governance-muted">O resumo considera somente registros do Plano do Dia na data e turno selecionados.</span>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn btn-outline" onclick="downloadDailyClosureSummary()">⬇ Baixar TXT</button><button type="button" class="btn btn-blue" onclick="copyDailyClosureSummary()">📋 Copiar resumo</button><button type="button" class="btn btn-outline" onclick="closeDailyClosureModal()">Fechar</button></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE PROTEÇÃO, BACKUPS, AUDITORIA E TROCA CONTROLADA DE DADOS -->
+    <div id="governanceModal" class="modal-backdrop" onclick="if(event.target===this) closeGovernanceModal()" style="z-index:190;">
+        <div class="modal-card modal-xl">
+            <div class="modal-header modal-header-dark">
+                <div>
+                    <h3>🛡️ Proteção de Dados, Auditoria e Recuperação</h3>
+                    <div style="font-size:11.5px;color:#cbd5e1;margin-top:3px;">Sincronização Firebase em tempo real, trilha de alterações e troca de dados</div>
+                </div>
+                <button type="button" class="modal-close" onclick="closeGovernanceModal()">✕</button>
+            </div>
+            <div class="modal-body" style="background:#f1f5f9;">
+                <div class="info-box info-box-blue" id="governanceStatusBanner">Os dados ficam no Firebase e aparecem para toda a equipe em tempo real. Não é preciso salvar arquivo.</div>
+                <div class="governance-grid">
+                    <section class="governance-card">
+                        <h4>👤 Identificação operacional</h4>
+                        <div class="form-group">
+                            <label for="governanceOperatorField">Nome de quem está utilizando este painel</label>
+                            <input id="governanceOperatorField" class="form-control" maxlength="100" placeholder="Digite seu nome ou identificação de equipe" />
+                        </div>
+                        <div class="form-group">
+                            <label for="governanceDefaultShiftField">Turma padrão para novos registros</label>
+                            <select id="governanceDefaultShiftField" class="form-control">
+                                <option value="TURMA A">Letra A</option>
+                                <option value="TURMA B">Letra B</option>
+                                <option value="TURMA C">Letra C</option>
+                                <option value="TURMA D">Letra D</option>
+                                <option value="ADMINISTRATIVO">Administrativo</option>
+                            </select>
+                        </div>
+                        <button type="button" class="btn btn-primary" onclick="saveGovernanceProfile()">Salvar identificação</button>
+                        <p class="governance-muted">A identificação alimenta a trilha de auditoria e as confirmações de ciência. Não substitui login ou autenticação corporativa.</p>
+                    </section>
+                    <section class="governance-card">
+                        <h4>💾 Estado dos dados</h4>
+                        <div class="governance-stat"><span>Última sincronização (Firebase)</span><strong id="govLocalSaveStatus">Ainda não verificado</strong></div>
+                        <div class="governance-stat"><span>Sincronização</span><strong id="govFileLocalStatus">Ainda não verificada</strong></div>
+                        <div class="governance-stat"><span>Salvamento no Firebase</span><strong id="govBackupStatus">Ainda não criado</strong></div>
+                        <div class="governance-stat"><span>Dispositivo local</span><strong id="govDeviceStatus">—</strong></div>
+                        <div class="governance-stat"><span>Registros ativos / histórico</span><strong id="govDataCount">—</strong></div>
+                        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-success" onclick="createManualBackup()">Criar backup agora</button>
+                            <button type="button" class="btn btn-outline" onclick="exportDataPackage()">Exportar pacote JSON</button>
+                        </div>
+                        <p class="governance-muted">Cada alteração é salva no Firebase na hora. O pacote JSON é uma cópia externa que você pode guardar em pasta corporativa autorizada.</p>
+                    </section>
+                    <section class="governance-card">
+                        <h4>♻️ Versões e recuperação</h4>
+                        <div id="governanceBackupList" class="governance-list"><div class="governance-muted">Carregando versões...</div></div>
+                        <p class="governance-muted">Não há versões locais para restaurar: o Firebase guarda o estado atual da equipe. Exporte um pacote JSON antes de importar dados de outra origem.</p>
+                    </section>
+                    <section class="governance-card">
+                        <h4>🔄 Importar e combinar dados</h4>
+                        <input type="file" id="governanceImportFile" accept=".json,application/json" style="display:none;" onchange="importDataPackageFromInput(event)" />
+                        <button type="button" class="btn btn-blue" onclick="document.getElementById('governanceImportFile').click()">Importar / mesclar pacote JSON</button>
+                        <div id="governanceImportResult" class="governance-muted">A mesclagem preserva registros por ID e escolhe a versão com atualização mais recente. Conflitos de mesmo horário são listados.</div>
+                        <p class="governance-muted"><strong>Sincronização ao vivo:</strong> as alterações de todos os usuários aparecem neste painel em tempo real pelo Firebase. O pacote JSON serve apenas para transportar dados entre ambientes.</p>
+                    </section>
+                </div>
+                <section class="governance-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <h4>📜 Trilha de auditoria</h4>
+                        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline" onclick="exportAuditLog()">Exportar auditoria</button>
+                            <button type="button" class="btn btn-outline" onclick="renderGovernanceModal()">Atualizar</button>
+                        </div>
+                    </div>
+                    <div id="governanceAuditList" class="governance-list"><div class="governance-muted">Nenhuma alteração registrada ainda.</div></div>
+                </section>
+                <section class="governance-card">
+                    <h4>🌐 Preparação para uso compartilhado</h4>
+                    <p class="governance-muted">Esta versão é multiusuário: os dados ficam no Firebase Realtime Database (projeto upe-fazendinha, plano gratuito) e sincronizam em tempo real entre todos os computadores e celulares que abrem este link. A senha da equipe é guardada no banco só como hash e protege excluir post-it, liberar forno, alterar tipo de forno e restaurar o padrão. A URL do Power Automate fica só neste navegador e nunca vai para o banco.</p>
+                </section>
+            </div>
+            <div class="modal-footer">
+                <span class="governance-muted">Os nomes registrados e confirmações de ciência são declarações locais, não prova de identidade.</span>
+                <button type="button" class="btn btn-outline" onclick="closeGovernanceModal()">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de notificação -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Tela de configuração do Firebase: só aparece se firebase-config.js ainda
+         estiver com os valores de exemplo. -->
+    <div id="firebaseSetup" style="display:none;max-width:720px;margin:24px auto;padding:20px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;">
+        <h2 style="font-size:18px;margin-bottom:8px;">Configurar o Firebase</h2>
+        <p style="font-size:13px;color:#475569;">Este painel ainda não está conectado a nenhum projeto Firebase. Copie a configuração web do projeto (Console do Firebase &gt; Configurações do projeto &gt; Seus apps &gt; Web) para o arquivo <b>firebase-config.js</b> e publique novamente. O passo a passo completo está no README.md.</p>
+    </div>
+
+    <script>
+      // Promise resolvida/rejeitada por firebase-bridge.js (módulo ES, executa
+      // após o parse). app.js (clássico) aguarda window.FBReady no init().
+      window.__fbResolve = null; window.__fbReject = null;
+      window.FBReady = new Promise((res, rej) => { window.__fbResolve = res; window.__fbReject = rej; });
+    </script>
+    <script type="module" src="./firebase-bridge.js"></script>
+    <script src="./app.js"></script>
+    <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}</script>
 </body>
 </html>

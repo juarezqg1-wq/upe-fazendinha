@@ -245,15 +245,15 @@
                 { code: 'FR 37', label: 'FR 37:' },
                 { code: 'FR 38', label: 'FR 38:' },
                 { code: 'QM',    label: 'QM:' },
-                { code: 'EXT 01', label: '' },
-                { code: 'EXT 02', label: '' },
-                { code: 'EXT 03', label: '' },
-                { code: 'EXT 04', label: '' },
-                { code: 'EXT 05', label: '' },
-                { code: 'EXT 06', label: '' },
-                { code: 'EXT 07', label: '' },
-                { code: 'EXT 08', label: '' },
-                { code: 'EXT 09', label: '' }
+                { code: 'EXT 01', label: 'EXT 01:' },
+                { code: 'EXT 02', label: 'EXT 02:' },
+                { code: 'EXT 03', label: 'EXT 03:' },
+                { code: 'EXT 04', label: 'EXT 04:' },
+                { code: 'EXT 05', label: 'EXT 05:' },
+                { code: 'EXT 06', label: 'EXT 06:' },
+                { code: 'EXT 07', label: 'EXT 07:' },
+                { code: 'EXT 08', label: 'EXT 08:' },
+                { code: 'EXT 09', label: 'EXT 09:' }
             ];
 
             for (let r = 0; r < BOARD_ROWS; r++) {

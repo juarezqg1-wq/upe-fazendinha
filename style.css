@@ -2144,11 +2144,22 @@
                 padding: 18px 18px 10px 18px;
             }
             .arcelor-logo-box { justify-content: center; padding-right: 0; }
-            .board-grid { grid-template-columns: repeat(2, minmax(215px, 1fr)); }
-            .board-cell:nth-child(4n) { border-right: 1.5px solid var(--acrylic-line); }
-            .board-cell:nth-child(2n) { border-right: none; }
-            .board-cell:nth-last-child(-n+4) { border-bottom: 1.5px solid var(--acrylic-line); }
-            .board-cell:nth-last-child(-n+2) { border-bottom: none; }
+            /* No celular o quadro mantém as 4 colunas do quadro físico (ordem por
+               coluna) e rola na horizontal — não colapsa para 2 colunas. As regras
+               de borda do desktop (4 colunas) voltam a valer; por isso os
+               nth-child de 2 colunas foram removidos. */
+            .board-grid-scroll {
+                overflow-x: auto;
+                overflow-y: hidden;
+                -webkit-overflow-scrolling: touch;
+                overscroll-behavior-x: contain;
+                scrollbar-width: thin;
+            }
+            .board-grid {
+                grid-template-columns: repeat(4, minmax(200px, 1fr));
+                width: max-content;
+                min-width: 860px;
+            }
             .daily-header { grid-template-columns: 1fr; gap: 10px; text-align: center; }
             .daily-subtitle-right { text-align: center; }
             .daily-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2158,12 +2169,11 @@
 
         @media (max-width: 640px) {
             :root { --daily-grid-columns: minmax(0, 1fr); }
-            .board-grid, .daily-grid, .form-grid-2, .dash-kpi-grid {
+            /* O .board-grid fica fora deste colapso: no celular ele mantém as
+               4 colunas (regra do breakpoint de 1080px) com rolagem horizontal. */
+            .daily-grid, .form-grid-2, .dash-kpi-grid {
                 grid-template-columns: 1fr;
             }
-            .board-cell { border-right: none !important; }
-            .board-cell:nth-last-child(-n+2) { border-bottom: 1.5px solid var(--acrylic-line); }
-            .board-cell:last-child { border-bottom: none; }
             .area-row { grid-template-columns: 1fr 1fr 34px; }
         }
 
